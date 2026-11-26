@@ -166,11 +166,3 @@ AAPT2 aapt2-9.0.0-14304508-linux Daemon #0: Daemon startup failed
 两者代码同源。原仓库的历史记录（commit、issue、star）无法迁移；
 如需追溯旧版本的改动细节，请看 git 提交历史——每次改动都有独立 commit，
 说明里写了改了什么、为什么改。
-
----
-
-## 设计决策
-
-部分功能的取舍与踩坑记录单独成文，避免以后重复走弯路：
-
-- [`docs/decisions-return-to-app.md`](docs/decisions-return-to-app.md) —— 「休息后返回原应用」的 12 条决策与四次路径证伪

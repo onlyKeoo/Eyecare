@@ -55,7 +55,7 @@
 | 本项目位置 | `app/src/main/java/com/java/myapplication/ui/EyeCareApp.kt`（`goTo` 中的切页调用） |
 | 使用方式 | **改写**：把「按跨页数给时长」的算式移植到本项目的 Pager 调用上 |
 | 修改说明 | 上游用 `animateScrollBy(像素, tween(...))` 自己算滚动像素；本项目改用 `animateScrollToPage(...)`，只保留时长算式 `100 * abs(Δpage).coerceAtLeast(2) + 100` 与 `EaseInOut`；补充了系统「减少动态效果」时的直接落页分支 |
-| 修改日期 | 2026-11-21（该算式引入本仓库的日期，见 `docs/decisions-hyperos-visual.md` D8） |
+| 修改日期 | 2026-11-21（该算式引入本仓库的日期） |
 | 许可义务 | 因为本项目同样是 GPL-3.0，二者兼容；需保留出处与修改说明（已在上表与本项目源码注释中标注） |
 
 除这一处外，HuaweiPods 的内容只作为**视觉与动效参考**（悬浮底栏 + 内容从栏下穿过、参数小瓦片、按压下沉、

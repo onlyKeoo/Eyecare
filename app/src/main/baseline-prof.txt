@@ -20,11 +20,8 @@ HSPLcom/java/myapplication/MainActivity;->onCreate(Landroid/os/Bundle;)V
 HSPLcom/java/myapplication/MainActivity;->onResume()V
 HSPLcom/java/myapplication/MainActivity;->onPause()V
 
-# ============ 主界面 / 底部导航 ============
+# ============ 主界面 ============
 HSPLcom/java/myapplication/ui/EyeCareAppKt;->EyeCareApp(Lcom/java/myapplication/ui/EyeCareViewModel;Landroidx/compose/runtime/Composer;I)V
-HSPLcom/java/myapplication/ui/EyeCareAppKt;->TimerTab(Lcom/java/myapplication/ui/EyeCareViewModel;Landroid/content/Context;Landroidx/compose/runtime/Composer;I)V
-HSPLcom/java/myapplication/ui/EyeCareAppKt;->ReportTab(Lcom/java/myapplication/ui/EyeCareViewModel;Landroid/content/Context;Landroidx/compose/runtime/Composer;I)V
-HSPLcom/java/myapplication/ui/EyeCareAppKt;->buildReportAdvice(III F)Ljava/lang/String;
 
 # ============ ViewModel：每秒 tick 与首帧同步 ============
 HSPLcom/java/myapplication/ui/EyeCareViewModel;-><init>()V
@@ -53,5 +50,4 @@ HSPLcom/java/myapplication/data/StatsStore;->dailySeries(Landroid/content/Contex
 HSPLcom/java/myapplication/data/StatsStore;->dayKeyOf(J)Ljava/lang/String;
 
 # ============ 主题 ============
-HSPLcom/java/myapplication/ui/theme/ThemeKt;-><clinit>()V
 HSPLcom/java/myapplication/ui/theme/MotionKt;-><clinit>()V
