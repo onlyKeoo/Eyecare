@@ -2,12 +2,9 @@ package com.java.myapplication.ui.pages
 
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -18,8 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -32,11 +27,9 @@ import com.java.myapplication.ui.DisclaimerDialog
 import com.java.myapplication.ui.design.HyperDivider
 import com.java.myapplication.ui.design.HyperSection
 import com.java.myapplication.ui.design.HyperSpace
-import com.java.myapplication.ui.theme.LocalEyeCareDark
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -50,15 +43,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * **居中头图 → 分组列表** 的结构：头图承担品牌与版本，下面全是可点的行。
  * 这比在卡里摆两个按钮更像系统设置页，也更好扫读。
  *
- * ## 动效
- *
- * 头图背后是一层缓慢旋转的柔光渐变（12 秒一圈）——它是**背景**，
- * 不承载信息，所以幅度很小（色相几乎不变，只移动高光位置）。
- * 系统关闭动画时直接取静止的一帧，不做任何循环。
- *
- * 注意：这里没有用 miuix 的 RuntimeShader 背景（HyperIsland 的做法），
- * 因为那是全屏 AGSL 着色器，在低端机上代价明显；一块 88dp 的图标底
- * 用普通 Brush 已经够看，没必要为装饰性头图引入每帧着色器。
  */
 @Composable
 fun AboutPage(context: Context, onOpenLicense: () -> Unit) {
@@ -106,55 +90,22 @@ fun AboutPage(context: Context, onOpenLicense: () -> Unit) {
     }
 }
 
-/**
- * 头图：88dp 方形图标 + 名称 + 版本。
- *
- * 图标底用 squircle 玻璃面，前景用应用自己的眼睛矢量图 —— 不使用位图，
- * 深色模式下不会出现"白色图标的方块底"。
- */
+/** 关于页品牌图案与桌面共用前景资源，避免两处图标不一致。 */
 @Composable
 private fun AboutHero(versionName: String) {
-    val dark = LocalEyeCareDark.current
-    val base = MiuixTheme.colorScheme.primary
-    val accent = MiuixTheme.colorScheme.secondary
-
-    // 之前是 12 秒一圈的 rememberInfiniteTransition：装饰用的渐变会让
-    // 整个关于页持续重绘（低端机耗电、掉帧），而它不承载任何信息。
-    // 现在固定一个相位，只在进入时画一次。
-    val phase = 0.25f
-
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Card(
             modifier = Modifier.size(88.dp),
-            cornerRadius = CardDefaults.CornerRadius,
-            insideMargin = PaddingValues(0.dp),
-            colors = CardDefaults.defaultColors(),
+            colors = CardDefaults.defaultColors(color = Color.White),
         ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                // 高光沿对角线缓慢移动：色相不变，只挪位置。
-                val t = phase
-                val brush = Brush.linearGradient(
-                    colors = listOf(
-                        base.copy(alpha = if (dark) 0.30f else 0.22f),
-                        accent.copy(alpha = if (dark) 0.18f else 0.14f),
-                        Color.Transparent,
-                    ),
-                    start = Offset(size.width * (0.1f + 0.3f * t), 0f),
-                    end = Offset(size.width, size.height * (0.9f - 0.2f * t)),
-                )
-                drawRect(brush)
-            }
-                Icon(
-                    painter = painterResource(R.drawable.ic_eye_care),
-                    contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(44.dp),
-                )
-            }
+            Image(
+                painter = painterResource(R.mipmap.ic_launcher_fg),
+                contentDescription = null,
+                modifier = Modifier.size(88.dp),
+            )
         }
 
         Spacer(Modifier.height(14.dp))
