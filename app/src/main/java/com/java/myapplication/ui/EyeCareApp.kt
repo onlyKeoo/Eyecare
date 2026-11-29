@@ -318,7 +318,7 @@ fun EyeCareApp(viewModel: EyeCareViewModel = viewModel()) {
 
     // 到点提醒：用弹层确认「现在休息 / 稍后再说」。
     // 用 OverlayDialog 而不是 Material AlertDialog —— 后者是方角+系统蓝，
-    // 一出现就会把整套 HyperOS 观感打断。
+    // 一出现就会把整套观感打断。
     if (viewModel.phase == RestPhase.AWAITING) {
         val haptic = LocalHapticFeedback.current
         LaunchedEffect(Unit) {

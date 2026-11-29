@@ -292,7 +292,7 @@ private fun ModeTileRow(viewModel: EyeCareViewModel, onOpen: () -> Unit) {
     ) {
         items.forEach { (label, value, unit) ->
             // 用 miuix 的 Card：按下时整体轻微下沉（PressFeedbackType.Sink），
-            // 这是 HyperOS 的按压语言，比 Material 的水波纹更"实"。
+            // 这是 miuix 的按压语言，比 Material 的水波纹更"实"。
             Card(
                 modifier = Modifier.weight(1f),
                 cornerRadius = 16.dp,

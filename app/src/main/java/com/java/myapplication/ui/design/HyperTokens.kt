@@ -5,7 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.dp
 
 /**
- * HyperOS 4 / HyperLight 版式的取值表（v3.0 整体重做）。
+ * 版式的取值表（v3.0 整体重做）。
  *
  * ## 为什么要有这个文件
  *
@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
  * 单看每页都还行，连起来翻页时左右基准线会轻微跳动。
  *
  * 这次改成：**页面结构只允许从这张表取值**。数值不多，但每一项都对应
- * HyperOS 的一个层级，改一处就整页一致。
+ * 界面里的一个层级，改一处就整页一致。
  *
  * ## 为什么只有三档间距
  *
@@ -52,7 +52,7 @@ object HyperSpace {
 /**
  * 尺寸。
  *
- * [Touch] 是**触控区**下限，不是视觉尺寸：HyperOS 的图标按钮看着 40dp，
+ * [Touch] 是**触控区**下限，不是视觉尺寸：图标按钮看着 40dp，
  * 实际可点区是 48dp。视觉小的控件靠 `minimumInteractiveComponentSize`
  * 或外层 Box 撑开，不能直接把触控区做成 40dp。
  */

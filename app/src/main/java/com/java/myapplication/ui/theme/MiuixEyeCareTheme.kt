@@ -29,7 +29,7 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 internal val LocalEyeCareDark = staticCompositionLocalOf { false }
 
 /**
- * 护眼主题（HyperOS / miuix，v3.4）。
+ * 护眼主题（基于 miuix，v3.4）。
  *
  * ## 为什么不再自定义配色
  *

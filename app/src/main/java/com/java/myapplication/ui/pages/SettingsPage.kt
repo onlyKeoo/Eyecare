@@ -78,7 +78,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * ## 为什么用 miuix 的 Preference 组件
  *
  * [MiuixArrowPreference]、[RadioButtonPreference]、[Switch] 这些的手感
- * （按下缩放、行高、内距、与描边的对齐）都是 HyperOS 的规范值，
+ * （按下缩放、行高、内距、与描边的对齐）都是组件库调好的规范值，
  * 自己用 Box + clickable 拼出来的行，按下去只有 ripple，观感立刻掉档。
  */
 @Composable
