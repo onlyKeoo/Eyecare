@@ -20,9 +20,7 @@
 
 > 每连续用眼 20 分钟 → 向 20 英尺（约 6 米）外远眺 20 秒。
 
-到点提醒、可选全屏休息页、休息结束轻响一声，然后进入下一个循环。没有账号，没有网络请求，没有广告位。
-
-**你的数据只留在你自己的手机里。** 卸载即清除，作者也拿不到。
+到点提醒、可选全屏休息页、休息结束轻响一声，然后进入下一个循环。
 
 ---
 
@@ -106,15 +104,12 @@ RenderEffect，而所用的 Miuix 模糊模块最低要求 API 33。旧版本（
 | [Miuix](https://github.com/compose-miuix-ui/miuix) 0.9.4 / 0.9.3 | Apache-2.0 | 组件库、主题、图标、圆角与背景模糊、二级页导航 |
 | AndroidX · Kotlin · KotlinX | Apache-2.0 | 基础框架与语言运行时 |
 | MaterialKolor `material-color-utilities` 5.0.1 | MIT | 由 Miuix 传递引入，用于动态取色 |
-| Google Material Icons（`visibility`） | Apache-2.0 | 通知栏小图标 |
 
-**设计参考**
+**设计参考**（版式与动效，除注明者外未复制其代码）
 
-- [HuaweiPods](https://github.com/Nshpiter/HuaweiPods)（GPL-3.0）：悬浮底栏、参数瓦片、按压反馈等界面与动效参考。
-  其中**「按跨页数决定切页时长」的算式改写自它的 `MainTabsPagerState`**，这是本项目唯一一处代码级复用。
-- [HyperIsland](https://github.com/1812z/HyperIsland)（MIT）：关于页「居中头图 → 分组列表」的版式参考，未复制其代码。
-
-应用图标与内置提示音由作者自制（图标为 AI 生成），随本项目以 GPL-3.0 授权。
+- [HuaweiPods](https://github.com/Nshpiter/HuaweiPods)（GPL-3.0）：悬浮底栏、参数瓦片、按压反馈。
+  其中「按跨页数决定切页时长」的算式改写自 `MainTabsPagerState`，是本项目唯一的代码级复用。
+- [HyperIsland](https://github.com/1812z/HyperIsland)（MIT）：关于页「居中头图 → 分组列表」的版式。
 
 完整清单（版本、上游提交、修改范围、素材来源）见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，
 许可证全文在 [LICENSES/](LICENSES/)。这些文本也随 APK 一起分发，应用内入口：**设置 → 关于 → 开源许可**。

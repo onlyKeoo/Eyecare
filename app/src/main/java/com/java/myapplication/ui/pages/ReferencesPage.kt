@@ -159,11 +159,6 @@ private val dependencyReferences = listOf(
         summary = "动态取色的调色板实现（由 Miuix 传递引入）· MIT",
         url = "https://github.com/jordond/materialkolor",
     ),
-    Reference(
-        name = "Google Material Icons",
-        summary = "通知栏小图标 visibility · Apache-2.0",
-        url = "https://github.com/google/material-design-icons",
-    ),
 )
 
 private val designReferences = listOf(
@@ -190,7 +185,7 @@ private val licenseDocs = listOf(
     ),
     LicenseDoc(
         title = "Apache License 2.0",
-        summary = "Miuix · AndroidX · Material Icons",
+        summary = "Miuix · AndroidX",
         asset = "apache-2.0.txt",
     ),
     LicenseDoc(

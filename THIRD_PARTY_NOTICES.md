@@ -13,7 +13,7 @@
 | 本项目许可证 | GPL-3.0（根目录 `LICENSE`，全文与 FSF 官方文本逐字节一致） |
 | 代码级复用 | **只有一处**：切页时长算式改写自 HuaweiPods（GPL-3.0，与本项目同许可，已注明出处与修改） |
 | 依赖 | Miuix（Apache-2.0）、AndroidX / Kotlin / KotlinX（Apache-2.0）、MaterialKolor（MIT） |
-| 素材 | 通知栏小图标来自 Google Material Icons（Apache-2.0）；启动图标与 5 个提示音均为作者用 AI 生成 |
+| 素材 | 启动图标、通知栏小图标、5 个提示音与全部中文文案均为本项目自制，无第三方素材 |
 | 许可证冲突 | 未发现。Apache-2.0 / MIT 均可并入 GPL-3.0 分发 |
 
 ---
@@ -93,7 +93,7 @@
 
 | 素材 | 位置 | 来源 | 许可证 | 说明 |
 |---|---|---|---|---|
-| 通知栏小图标（眼睛） | `app/src/main/res/drawable/ic_eye_care.xml` | Google **Material Icons** 的 `visibility`（24dp） | Apache-2.0，Copyright © Google | 路径数据与上游 `24px.svg` 逐点一致（仅逗号/空格排版不同） |
+| 通知栏小图标（眼睛＋时钟） | `app/src/main/res/drawable/ic_eye_care.xml` | **本项目自制**（2026-11-28）：按启动图标的造型重绘的 24dp 单色矢量 | 随本项目 GPL-3.0 | 早期版本曾内联 Google Material Icons 的 `visibility` 路径，该图标已被本矢量替换，仓库内不再含有其路径数据 |
 | 提示音 5 个 `.ogg` | `app/src/main/res/raw/rest_end_*.ogg` | **作者用 AI 生成**（五个全部；2026-11-22 作者确认） | 随本项目 GPL-3.0 | 无第三方素材授权问题。作者已不记得当时调用的具体工具，工具本身不产生署名义务，故不记录 |
 | 启动图标 | `app/src/main/res/mipmap-*`（含自适应前景/背景） | **作者使用 AI 生成**（2026-11-22 作者确认） | 随本项目 GPL-3.0 | 无第三方素材授权问题 |
 | 科普文案 / 界面上所有中文文案 | `data/EyeTips.kt`、各页面 | 本项目撰写 | 随本项目 GPL-3.0 | — |
