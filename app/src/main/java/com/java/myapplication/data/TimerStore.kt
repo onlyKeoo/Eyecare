@@ -143,8 +143,8 @@ object TimerStore {
         )
     }
 
-    fun save(context: Context, state: TimerState) {
-        prefs(context).edit()
+    fun save(context: Context, state: TimerState, synchronous: Boolean = false): Boolean {
+        val editor = prefs(context).edit()
             .putBoolean(KEY_REMINDER, state.reminderEnabled)
             .putBoolean(KEY_RESTING, state.phaseResting)
             .putBoolean(KEY_AWAITING, state.awaitingRest)
@@ -161,6 +161,10 @@ object TimerStore {
             .putLong(KEY_RECORDED_GENERATION, state.recordedGeneration)
             .putString(KEY_RETURN_TARGET_PKG, state.returnTargetPkg)
             .putBoolean(KEY_RETURN_NOTICE_PENDING, state.returnNoticePending)
-            .apply()
+        // 引导暂停跨两个 preferences 文件；解除门闩前必须确认冻结状态已落盘。
+        return if (synchronous) editor.commit() else {
+            editor.apply()
+            true
+        }
     }
 }

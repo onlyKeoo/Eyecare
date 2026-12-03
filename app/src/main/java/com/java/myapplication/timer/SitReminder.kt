@@ -58,6 +58,7 @@ object SitReminder {
      * 幂等：相同 PendingIntent 重复 set 会直接覆盖，不会堆积。
      */
     fun resync(context: Context) {
+        if (EyeTimer.guardSetupPause(context)) return
         val s = SettingsStore.load(context)
         val active = s.sitReminderEnabled && EyeTimer.isScreenOn(context)
         if (!active) {
@@ -74,6 +75,7 @@ object SitReminder {
      * @param silent 免打扰时段内为 true，只静默提醒（不出声音/横幅）
      */
     fun onDeadline(context: Context, silent: Boolean = false) {
+        if (EyeTimer.guardSetupPause(context)) return
         val s = SettingsStore.load(context)
         if (!s.sitReminderEnabled) {
             AlarmScheduler.cancelSitAlarm(context)
@@ -118,7 +120,7 @@ object SitReminder {
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_eye_care)
-            .setContentTitle("🧍 起来活动一下吧")
+            .setContentTitle("起来活动一下吧")
             .setContentText("已经连续坐姿 $intervalMinutes 分钟了，起身走走、活动下肩颈")
             .setStyle(
                 NotificationCompat.BigTextStyle()

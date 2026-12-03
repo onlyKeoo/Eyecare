@@ -1,9 +1,8 @@
 package com.java.myapplication.ui
 
-import android.Manifest
+import android.app.Activity
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
@@ -33,7 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import androidx.core.content.ContextCompat
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.java.myapplication.data.OnboardingStore
 import com.java.myapplication.notify.RestNotifier
@@ -110,17 +109,30 @@ fun EyeCareApp(viewModel: EyeCareViewModel = viewModel()) {
         viewModel.startTicking(context)
     }
 
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            requestNotificationPermission(context)
-        }
-    }
-
-    var currentTab by remember { mutableStateOf(Tab.TIMER) }
+    var currentTab by rememberSaveable { mutableStateOf(Tab.TIMER) }
     // 从计时页点参数瓦片时，切到设置并直接落在「计时参数」页
     var openTimingSignal by remember { mutableIntStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
-    var showOnboarding by remember { mutableStateOf(!OnboardingStore.isDone(context)) }
+    var showOnboarding by rememberSaveable { mutableStateOf(viewModel.isSetupPending(context)) }
+    val firstRun = !OnboardingStore.isDone(context)
+
+    // 引导在主框架外接管整屏，避免底部导航可达；重新打开时仍回到设置 tab。
+    if ((showOnboarding || viewModel.isSetupPending(context)) && viewModel.phase != RestPhase.RESTING) {
+        LaunchedEffect(Unit) { viewModel.beginSetup(context) }
+        fun closeGuide(completed: Boolean) {
+            if (viewModel.finishSetup(context, completed)) showOnboarding = false
+            else Toast.makeText(context, "保存设置状态失败，请重试", Toast.LENGTH_SHORT).show()
+        }
+        OnboardingScreen(
+            isFirstRun = firstRun,
+            onFinish = { closeGuide(true) },
+            onExit = {
+                if (firstRun) (context as? Activity)?.finish()
+                else closeGuide(false)
+            },
+        )
+        return
+    }
 
     // 休息中：整页接管
     if (viewModel.phase == RestPhase.RESTING) {
@@ -288,6 +300,10 @@ fun EyeCareApp(viewModel: EyeCareViewModel = viewModel()) {
                         snackbarHostState = snackbarHostState,
                         isActive = currentTab == Tab.SETTINGS,
                         openTimingSignal = openTimingSignal,
+                        onOpenSetup = {
+                            if (viewModel.beginSetup(context)) showOnboarding = true
+                            else Toast.makeText(context, "暂时无法打开引导，请结束当前休息后重试", Toast.LENGTH_SHORT).show()
+                        },
                     )
                 }
             }
@@ -353,29 +369,4 @@ fun EyeCareApp(viewModel: EyeCareViewModel = viewModel()) {
         }
     }
 
-    if (showOnboarding) {
-        OnboardingDialog(
-            onFinish = {
-                OnboardingStore.markDone(context)
-                showOnboarding = false
-            },
-        )
-    }
-}
-
-/** Android 13+ 通知权限：拒绝不影响使用，只是到点没有横幅。 */
-private fun requestNotificationPermission(context: Context) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
-    ) {
-        return
-    }
-    runCatching {
-        (context as? android.app.Activity)?.requestPermissions(
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-            1001,
-        )
-    }
-    // 非 Activity context（如预览）直接跳过：权限会在 Activity 真正前台时再问
 }

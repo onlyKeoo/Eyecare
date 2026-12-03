@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.java.myapplication.data.OnboardingStore
 
 /**
  * 统一管理用眼/休息到点闹钟。
@@ -26,6 +27,10 @@ object AlarmScheduler {
     private const val REQUEST_OVERDUE = 2004
 
     fun scheduleWorkDeadline(context: Context, triggerAt: Long) {
+        if (OnboardingStore.isSetupPending(context)) {
+            cancelWorkAlarm(context)
+            return
+        }
         setAlarm(context, triggerAt, pendingIntent(context, ACTION_WORK_DONE, REQUEST_WORK))
     }
 
@@ -35,6 +40,10 @@ object AlarmScheduler {
 
     /** 久坐提醒：与 20-20-20 周期独立，按设定间隔重复唤醒（亮屏期间才有效） */
     fun scheduleSitReminder(context: Context, triggerAt: Long) {
+        if (OnboardingStore.isSetupPending(context)) {
+            cancelSitAlarm(context)
+            return
+        }
         setAlarm(context, triggerAt, pendingIntent(context, ACTION_SIT_DONE, REQUEST_SIT))
     }
 
@@ -43,6 +52,10 @@ object AlarmScheduler {
      * 每 N 分钟重复唤醒提醒一次，直到用户休息或息屏为止。
      */
     fun scheduleOverdueReminder(context: Context, triggerAt: Long) {
+        if (OnboardingStore.isSetupPending(context)) {
+            cancelOverdueReminder(context)
+            return
+        }
         setAlarm(context, triggerAt, pendingIntent(context, ACTION_OVERDUE, REQUEST_OVERDUE))
     }
 
@@ -72,6 +85,10 @@ object AlarmScheduler {
      * 即使应用进程被杀也能在下次唤醒时补齐推进，且几乎不耗电。
      */
     fun scheduleWorkCheckFallback(context: Context, triggerAt: Long) {
+        if (OnboardingStore.isSetupPending(context)) {
+            cancelWorkAlarm(context)
+            return
+        }
         val am = alarmManager(context)
         try {
             @Suppress("DEPRECATION")

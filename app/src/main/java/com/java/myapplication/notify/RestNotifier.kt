@@ -165,7 +165,7 @@ object RestNotifier {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_eye_care)
             .setColor(notificationTint(context))
-            .setContentTitle("🌿 该让眼睛休息啦")
+            .setContentTitle("该让眼睛休息啦")
             .setContentText("点击「开始休息」，远眺 $restSeconds 秒")
             .setStyle(
                 NotificationCompat.BigTextStyle()
@@ -215,7 +215,7 @@ object RestNotifier {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        builder.addAction(0, "🌿 开始休息", restPending)
+        builder.addAction(0, "开始休息", restPending)
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         try {
@@ -255,7 +255,7 @@ object RestNotifier {
         val builder = NotificationCompat.Builder(context, REST_END_SILENT_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_eye_care)
             .setColor(notificationTint(context))
-            .setContentTitle("🌿 休息结束，可以继续了")
+            .setContentTitle("休息结束，可以继续了")
             .setContentText("眼睛放松好了，回到屏幕前继续吧")
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -298,7 +298,7 @@ object RestNotifier {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_eye_care)
             .setColor(notificationTint(context))
-            .setContentTitle("🌿 还在用眼，该休息啦")
+            .setContentTitle("还在用眼，该休息啦")
             .setContentText("已超出 $overdueMinutes 分钟，点击「开始休息」")
             .setStyle(
                 NotificationCompat.BigTextStyle()
@@ -330,7 +330,7 @@ object RestNotifier {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        builder.addAction(0, "🌿 开始休息", restPending)
+        builder.addAction(0, "开始休息", restPending)
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         try {

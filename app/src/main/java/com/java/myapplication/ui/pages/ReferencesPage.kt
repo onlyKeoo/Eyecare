@@ -172,7 +172,7 @@ private val designReferences = listOf(
     ),
     Reference(
         name = "HyperIsland",
-        summary = "关于页版式参考",
+        summary = "关于页版式与全屏引导参考",
         url = "https://github.com/1812z/HyperIsland",
     ),
 )

@@ -24,6 +24,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // 首次 onResume 早于 Compose 引导；通知入口也必须先经过持久化暂停守卫。
+        com.java.myapplication.timer.EyeTimer.guardSetupPause(this)
         // 通知「开始休息」按钮：由系统代发 Activity 启动（getActivity PendingIntent），
         // 携带 ACTION_REST_NOW 进入即表示用户已确认开始休息。
         handleRestNow(intent)
@@ -73,6 +75,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        com.java.myapplication.timer.EyeTimer.guardSetupPause(this)
         handleRestNow(intent)
         // v2.8.1：与 onCreate 同源，从通知横幅再次进入时也记录一次
         if (intent.getBooleanExtra(RestNotifier.EXTRA_FROM_REMINDER, false)) {

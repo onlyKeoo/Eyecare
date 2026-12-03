@@ -6,6 +6,7 @@ import com.java.myapplication.AppForeground
 import com.java.myapplication.data.AppSettings
 import com.java.myapplication.data.EyeTips
 import com.java.myapplication.data.ForegroundApp
+import com.java.myapplication.data.OnboardingStore
 import com.java.myapplication.data.SettingsStore
 import com.java.myapplication.data.StatsStore
 import com.java.myapplication.data.TimerState
@@ -60,6 +61,52 @@ object EyeTimer {
 
     private fun now(): Long = System.currentTimeMillis()
 
+    /** 先关闭中央计时入口，再由 UI 显示引导；休息页不允许借此中断休息。 */
+    fun beginSetup(context: Context): Boolean {
+        if (TimerStore.load(context).phaseResting) return false
+        if (!OnboardingStore.beginSetup(context, now(), isScreenOn(context))) return false
+        return guardSetupPause(context)
+    }
+
+    fun isSetupPending(context: Context): Boolean = OnboardingStore.isSetupPending(context)
+
+    /** 首次未完成不能关闭后偷偷计时；旧用户关闭重看引导则保留原完成记录。 */
+    fun finishSetup(context: Context, completed: Boolean = true): Boolean {
+        if (!completed && !OnboardingStore.isDone(context)) return false
+        if (!OnboardingStore.isSetupPending(context)) return true
+        guardSetupPause(context)
+        val safe = SetupPause.prepareResume(TimerStore.load(context), now())
+        if (!TimerStore.save(context, safe, synchronous = true)) return false
+        if (!OnboardingStore.finishSetup(context, completed)) return false
+        sawScreenOff = false
+        resync(context, notifyMissed = false)
+        SitReminder.resync(context)
+        return true
+    }
+
+    /**
+     * Application、回前台、广播、闹钟及 UI tick 共用的暂停守卫。
+     * 暂停原因独立持久化，既不丢累计，也不把用户原先关闭的总开关重新打开。
+     */
+    fun guardSetupPause(context: Context): Boolean {
+        val setup = OnboardingStore.setupState(context)
+        if (!setup.isPending) return false
+        val state = TimerStore.load(context)
+        val pausedAt = if (setup.pausedAt > 0L) setup.pausedAt else now()
+        val pausedScreenOn = if (setup.pausedAt > 0L) setup.pausedScreenOn else isScreenOn(context)
+        if (setup.pausedAt <= 0L) OnboardingStore.beginSetup(context, pausedAt, pausedScreenOn)
+        val frozen = SetupPause.freeze(state, pausedAt, pausedScreenOn)
+        if (frozen != state) TimerStore.save(context, frozen, synchronous = true)
+        sawScreenOff = false
+        AlarmScheduler.cancelWorkAlarm(context)
+        AlarmScheduler.cancelOverdueReminder(context)
+        if (!state.phaseResting) AlarmScheduler.cancelRestAlarm(context)
+        SitReminder.cancel(context)
+        RestNotifier.cancelReminder(context)
+        if (!state.phaseResting) RestOverlayService.stop(context)
+        return true
+    }
+
     private fun workMs(context: Context): Long =
         SettingsStore.load(context).workMinutes * 60 * 1000L
 
@@ -77,6 +124,7 @@ object EyeTimer {
      * —— 否则息屏广播丢失后，整段息屏时间会被算成用眼（统计虚高根因）。
      */
     fun elapsedMs(context: Context): Long {
+        guardSetupPause(context)
         val s = TimerStore.load(context)
         return accumulatedAt(s, now(), isScreenOn(context))
     }
@@ -129,6 +177,8 @@ object EyeTimer {
      *  resync / 界面 tick）。
      */
     internal fun rollOverIfDayChanged(context: Context, s: TimerState, at: Long): TimerState {
+        // 跨天不能把引导中已冻结的 screenOnAt 重新写成「正在累计」。
+        if (OnboardingStore.isSetupPending(context)) return s
         // 段起点未知：无法判断，原样返回（兼容旧数据）
         val segStart = s.accumStartWallMs
         if (segStart <= 0L) return s
@@ -319,6 +369,7 @@ object EyeTimer {
      *   并作废「到点未休息」的超时态；短于阈值则续算剩余时间。
      */
     fun onScreenOn(context: Context) {
+        if (guardSetupPause(context)) return
         TimerTrace.event("onScreenOn enter interactive=${isScreenOn(context)}")
         // v2.6.17：**先消费边沿标记**，再做任何可能提前 return 的判断。
         // 否则 `!reminderEnabled` / `phaseResting` 的提前返回会让标记残留到
@@ -532,6 +583,7 @@ object EyeTimer {
      * 息屏时长决定「续算」还是「清零重算」，从根本上杜绝息屏后亮屏误弹超时。
      */
     fun onScreenOff(context: Context) {
+        if (guardSetupPause(context) && !TimerStore.load(context).phaseResting) return
         TimerTrace.event("onScreenOff enter interactive=${isScreenOn(context)}")
         // 记录真实息屏边沿：后续 onScreenOn 可据此区分「真的离开过」与「切后台返回」
         sawScreenOff = true
@@ -625,6 +677,7 @@ object EyeTimer {
      * @param notify false 时只切换到「等待休息」状态而不发通知
      */
     fun onWorkDeadline(context: Context, notify: Boolean = true) {
+        if (guardSetupPause(context)) return
         TimerTrace.event("onWorkDeadline enter notify=$notify interactive=${isScreenOn(context)}")
         var s = TimerStore.load(context)
         TimerTrace.state("onWorkDeadline", s)
@@ -731,6 +784,7 @@ object EyeTimer {
      * 若已休息 / 已稍后再说 / 已息屏：什么都不做（闹钟已被各自的出口撤销）。
      */
     fun onOverdueReminder(context: Context) {
+        if (guardSetupPause(context)) return
         val s = TimerStore.load(context)
         if (!s.reminderEnabled) return
         if (s.phaseResting) return
@@ -777,6 +831,7 @@ object EyeTimer {
      * **先于** [beginRest] 调用，这样 beginRest 落盘时能把目标一起带上。
      */
     fun recordReturnTarget(context: Context) {
+        if (guardSetupPause(context)) return
         val settings = SettingsStore.load(context)
         if (!settings.returnToAppAfterRest) {
             // 开关关闭：清掉可能残留的旧值，避免上一轮的目标被误用（D7）
@@ -804,6 +859,7 @@ object EyeTimer {
 
     /** 进入休息（用户点通知按钮 / App 内「现在休息一下」）——此时才开始休息倒计时 */
     fun beginRest(context: Context) {
+        if (guardSetupPause(context)) return
         var s = TimerStore.load(context)
         if (s.phaseResting) return
         // 跨天：开始休息前先归零（避免昨天那段随休息一并结算到新的一天）
@@ -909,6 +965,7 @@ object EyeTimer {
 
     /** 手动结束休息（点「我已休息好，继续工作」）——按实际休息秒数计入统计 */
     fun skipRest(context: Context) {
+        if (guardSetupPause(context) && !TimerStore.load(context).phaseResting) return
         val s = TimerStore.load(context)
         // 主动继续时立刻收起「休息结束」那条提醒，并掐掉还在响的提示音
         RestNotifier.cancelRestEnd(context)
@@ -941,6 +998,7 @@ object EyeTimer {
 
     /** 忽略提醒 / 稍后再说：清掉提醒状态，重新起算一个用眼周期 */
     fun postponeRest(context: Context) {
+        if (guardSetupPause(context)) return
         val s0 = TimerStore.load(context)
         val s = rollOverIfDayChanged(context, s0, now())
         RestNotifier.cancelReminder(context)
@@ -1003,6 +1061,7 @@ object EyeTimer {
         AlarmScheduler.cancelOverdueReminder(context)
         // 退出休息态：收起后台全屏覆盖（自然结束 / 手动结束 都汇聚到这里）
         RestOverlayService.stop(context)
+        if (guardSetupPause(context)) return
         if (state.reminderEnabled && screenOn) {
             AlarmScheduler.scheduleWorkDeadline(context, t + workMs(context))
         } else {
@@ -1013,6 +1072,14 @@ object EyeTimer {
     // ==================== 开关 / 自愈 ====================
 
     fun setReminderEnabled(context: Context, enabled: Boolean) {
+        if (guardSetupPause(context)) {
+            // 引导内若调整开关，只修改用户意图；恢复仍由 finishSetup 统一负责。
+            val paused = TimerStore.load(context)
+            if (paused.reminderEnabled != enabled) {
+                TimerStore.save(context, paused.copy(reminderEnabled = enabled), synchronous = true)
+            }
+            return
+        }
         val s = TimerStore.load(context)
         if (enabled) {
             if (s.reminderEnabled) return
@@ -1046,6 +1113,7 @@ object EyeTimer {
      * 应用冷启动、回到前台、设备重启后调用。
      */
     fun resync(context: Context, notifyMissed: Boolean) {
+        if (guardSetupPause(context) && !TimerStore.load(context).phaseResting) return
         TimerTrace.event("resync enter notifyMissed=$notifyMissed interactive=${isScreenOn(context)}")
         var s = TimerStore.load(context)
         TimerTrace.state("resync", s)

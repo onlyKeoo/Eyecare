@@ -151,6 +151,22 @@ class EyeCareViewModel : ViewModel() {
         SitReminder.resync(context)
     }
 
+    /** 先落盘暂停再显示引导，不能用停止 UI tick 代替真实计时暂停。 */
+    fun beginSetup(context: Context): Boolean {
+        val started = EyeTimer.beginSetup(context)
+        syncFromStore(context)
+        return started
+    }
+
+    fun isSetupPending(context: Context): Boolean = EyeTimer.isSetupPending(context)
+
+    /** completed=false 只用于已完成首次的用户关闭重看引导。 */
+    fun finishSetup(context: Context, completed: Boolean = true): Boolean {
+        val finished = EyeTimer.finishSetup(context, completed)
+        syncFromStore(context)
+        return finished
+    }
+
     // 界面刷新循环：每秒重算读数（不承担计时职责）
     fun startTicking(context: Context) {
         if (tickerJob?.isActive == true) return
@@ -179,6 +195,10 @@ class EyeCareViewModel : ViewModel() {
 
     // 每秒界面刷新 + 休息结束兜底自愈（避免卡在 0 秒休息页）
     fun clockTick(context: Context) {
+        if (EyeTimer.isSetupPending(context) && phase != RestPhase.RESTING) {
+            syncFromStore(context)
+            return
+        }
         // 一次 tick 只读一次盘：以前这里 load → save → load → SettingsStore.load，
         // 下面 syncFromStore 还要再读一遍同样三个 store。SharedPreferences 读是内存缓存、
         // save 是整份 apply，看着便宜，但每秒都做、且正好落在动画帧上就贵了。
@@ -235,11 +255,7 @@ class EyeCareViewModel : ViewModel() {
             returnNoticePending = s.returnNoticePending
         }
 
-        val accumSec = if (s.screenOnAt > 0) {
-            (s.workAccumMs + (now - s.screenOnAt)) / 1000L
-        } else {
-            s.workAccumMs / 1000L
-        }
+        val accumSec = EyeTimer.accumulatedAt(s, now, screenOn) / 1000L
 
         screenOnNow = screenOn
 
@@ -319,6 +335,10 @@ class EyeCareViewModel : ViewModel() {
             }
         }
 
+        if (EyeTimer.guardSetupPause(context)) {
+            syncFromStore(context)
+            return
+        }
         val s = TimerStore.load(context)
         if (!s.reminderEnabled) return
         val workMs = newSettings.workMinutes * 60 * 1000L

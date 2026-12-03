@@ -40,7 +40,7 @@ import com.java.myapplication.data.AppSettings
 import com.java.myapplication.data.ThemeMode
 import com.java.myapplication.notify.RestSoundPlayer
 import com.java.myapplication.notify.RestSoundSource
-import com.java.myapplication.ui.DiagnosticsPanel
+import com.java.myapplication.ui.DiagnosticLogsPage
 import com.java.myapplication.ui.EyeCareViewModel
 import com.java.myapplication.ui.design.HyperDivider
 import com.java.myapplication.ui.design.HyperSection
@@ -89,8 +89,8 @@ internal fun SettingsRouteContent(
     snackbarHostState: SnackbarHostState,
     onOpen: (SettingsRoute) -> Unit,
     onBack: () -> Unit,
+    onOpenSetup: () -> Unit = {},
 ) {
-    var showDiagnostics by remember { mutableStateOf(false) }
     var showFullScreenConfirm by remember { mutableStateOf(false) }
     var pendingAnnounce by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -118,11 +118,6 @@ internal fun SettingsRouteContent(
                         snackbarHostState.showSnackbar(announce, duration = SnackbarDuration.Short)
             }
         }
-    }
-
-    if (showDiagnostics) {
-        DiagnosticsPanel(onDismiss = { showDiagnostics = false })
-        return
     }
 
     val s = viewModel.settings
@@ -157,8 +152,10 @@ internal fun SettingsRouteContent(
             }
             Spacer(Modifier.height(HyperSpace.Section))
             HyperSection {
-                SettingsEntry("提醒可靠性自检", "提醒不准时，逐项检查系统权限与电池设置") {
-                    showDiagnostics = true
+                SettingsEntry("提醒设置引导", "重新检查提醒权限与后台运行设置", onClick = onOpenSetup)
+                HyperDivider()
+                SettingsEntry("诊断日志", "查看、分享或清空提醒运行记录") {
+                    onOpen(SettingsRoute.Logs)
                 }
                 HyperDivider()
                 // 原来摘要写仓库地址、右侧再挂一个版本号，两个信息挤在
@@ -398,6 +395,7 @@ internal fun SettingsRouteContent(
         }
 
         SettingsRoute.References -> ReferencesPage(onBack = onBack)
+        SettingsRoute.Logs -> DiagnosticLogsPage(onBack = onBack)
     }
 
     if (showFullScreenConfirm) {
@@ -444,6 +442,7 @@ internal sealed interface SettingsRoute {
     data object Appearance : SettingsRoute { override val key = "appearance" }
     data object About : SettingsRoute { override val key = "about" }
     data object References : SettingsRoute { override val key = "references" }
+    data object Logs : SettingsRoute { override val key = "logs" }
 
     companion object {
         fun fromKey(key: String): SettingsRoute = when (key) {
@@ -454,6 +453,7 @@ internal sealed interface SettingsRoute {
             Appearance.key -> Appearance
             About.key -> About
             References.key -> References
+            Logs.key -> Logs
             else -> Home
         }
     }
@@ -863,6 +863,7 @@ internal fun SettingsScreen(
     snackbarHostState: SnackbarHostState,
     isActive: Boolean,
     openTimingSignal: Int = 0,
+    onOpenSetup: () -> Unit,
 ) {
     val stack = rememberSaveable(
         saver = listSaver<SnapshotStateList<SettingsRoute>, String>(
@@ -896,6 +897,7 @@ internal fun SettingsScreen(
                 snackbarHostState = snackbarHostState,
                 onOpen = { stack.add(it) },
                 onBack = {},
+                onOpenSetup = onOpenSetup,
             )
         }
         entry<SettingsRoute.Timing> {
@@ -947,6 +949,9 @@ internal fun SettingsScreen(
                 onOpen = {},
                 onBack = { popSettings(stack) },
             )
+        }
+        entry<SettingsRoute.Logs> {
+            DiagnosticLogsPage(onBack = { popSettings(stack) })
         }
         entry<SettingsRoute.About> {
             SettingsRouteContent(
