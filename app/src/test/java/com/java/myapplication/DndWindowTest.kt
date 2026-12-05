@@ -2,6 +2,8 @@ package com.java.myapplication
 
 import com.java.myapplication.data.AppSettings
 import com.java.myapplication.ui.DndWindow
+import java.time.LocalDateTime
+import java.time.ZoneId
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +27,29 @@ class DndWindowTest {
     )
 
     private fun hm(h: Int, m: Int) = h * 60 + m
+
+    private fun wallTime(day: Int, hour: Int, minute: Int) =
+        LocalDateTime.of(2026, 12, day, hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    @Test
+    fun `系统延迟到免打扰结束后也不补发但下一个正常提醒可以发`() {
+        val s = settings(start = hm(12, 0), end = hm(14, 0))
+        assertTrue(DndWindow.suppresses(s, wallTime(5, 14, 0), wallTime(5, 13, 59)))
+        assertFalse(DndWindow.suppresses(s, wallTime(5, 14, 5), wallTime(5, 14, 5)))
+    }
+
+    @Test
+    fun `休息完成时间进入免打扰时静默 即便原定完成时不在其中`() {
+        val s = settings(start = hm(12, 0), end = hm(14, 0))
+        assertTrue(DndWindow.suppresses(s, wallTime(5, 12, 0), wallTime(5, 11, 59)))
+    }
+
+    @Test
+    fun `跨午夜的旧提醒延迟至清晨不补发`() {
+        val s = settings(start = hm(23, 0), end = hm(7, 0))
+        assertTrue(DndWindow.suppresses(s, wallTime(6, 7, 0), wallTime(5, 23, 59)))
+        assertFalse(DndWindow.suppresses(s, wallTime(6, 7, 5), wallTime(6, 7, 0)))
+    }
 
     @Test
     fun `开关关闭时永远不在免打扰内`() {

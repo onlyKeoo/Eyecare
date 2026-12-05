@@ -19,7 +19,6 @@ import com.java.myapplication.data.TimerState
 import com.java.myapplication.data.TimerStore
 import com.java.myapplication.timer.AlarmScheduler
 import com.java.myapplication.timer.EyeTimer
-import com.java.myapplication.timer.SitReminder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -124,9 +123,13 @@ class EyeCareViewModel : ViewModel() {
     val themeModeState: State<ThemeMode> =
         derivedStateOf { settings.themeMode }
 
-    /** 免打扰时段内应当静音（供 RestNotifier 判断） */
-    val inDndWindow: Boolean
-        get() = DndWindow.isInDndWindow(settings, StatsStore.minuteOfDay())
+    var inDndWindow by mutableStateOf(false)
+        private set
+    var showRestPrompt by mutableStateOf(false)
+        private set
+    var showRestCompletion by mutableStateOf(false)
+        private set
+    private var plannedRestEndAt = -1L
 
     override fun onCleared() {
         super.onCleared()
@@ -147,8 +150,6 @@ class EyeCareViewModel : ViewModel() {
         EyeTimer.resync(context, notifyMissed = true)
         syncFromStore(context)
 
-        // 久坐提醒：应用启动时按设置重排（息屏会被 onScreenOff 撤销）
-        SitReminder.resync(context)
     }
 
     /** 先落盘暂停再显示引导，不能用停止 UI tick 代替真实计时暂停。 */
@@ -182,7 +183,6 @@ class EyeCareViewModel : ViewModel() {
     fun onForeground(context: Context) {
         EyeTimer.syncScreenState(context)
         EyeTimer.resync(context, notifyMissed = true)
-        SitReminder.resync(context)
         syncFromStore(context)
         startTicking(context)
     }
@@ -219,6 +219,8 @@ class EyeCareViewModel : ViewModel() {
             val restSec = settings.restSeconds
             if (System.currentTimeMillis() - state.restStart >= restSec * 1000L) {
                 EyeTimer.finishRest(context)
+                syncFromStore(context)
+                return
             }
         }
         syncFromStore(context, state)
@@ -239,6 +241,24 @@ class EyeCareViewModel : ViewModel() {
         val restSec = appSettings.restSeconds
         val now = System.currentTimeMillis()
         val screenOn = EyeTimer.isScreenOn(context)
+        val wasQuiet = inDndWindow
+        inDndWindow = DndWindow.isActiveAt(appSettings, now)
+        if (inDndWindow && !wasQuiet) {
+            com.java.myapplication.notify.RestNotifier.cancelReminder(context)
+            com.java.myapplication.notify.RestNotifier.cancelRestEnd(context)
+            com.java.myapplication.notify.RestSoundPlayer.stop()
+        }
+        val quietCycle = s.quietReminderCycle || (s.awaitingRest && !s.phaseResting && inDndWindow)
+        if (quietCycle && !s.quietReminderCycle) {
+            // 时段开始时已打开的弹窗，关闭后不能在时段结束又跳出来。
+            TimerStore.save(context, s.copy(quietReminderCycle = true))
+        }
+        showRestPrompt = appSettings.autoFullScreen && s.awaitingRest && !s.phaseResting && !quietCycle
+        if (s.phaseResting) {
+            plannedRestEndAt = s.restStart + restSec * 1000L
+        } else if (phase == RestPhase.RESTING) {
+            showRestCompletion = !DndWindow.suppresses(appSettings, now, plannedRestEndAt)
+        }
 
         reminderEnabled = s.reminderEnabled
         settings = appSettings
@@ -247,7 +267,8 @@ class EyeCareViewModel : ViewModel() {
         // v2.8.0：只有开启「休息后返回原应用」时才解析返回目标。
         // 解析结果参与界面文案，关掉开关就不该显示「即将返回 xx」。
         val targetPkg = s.returnTargetPkg
-        val newLabel = if (appSettings.returnToAppAfterRest && !targetPkg.isNullOrEmpty()) {
+        val quietRestEnd = s.phaseResting && DndWindow.suppresses(appSettings, now, plannedRestEndAt)
+        val newLabel = if (!quietRestEnd && appSettings.returnToAppAfterRest && !targetPkg.isNullOrEmpty()) {
             ForegroundApp.appLabel(context, targetPkg)
         } else null
         if (newLabel != returnTargetLabel) returnTargetLabel = newLabel
@@ -313,27 +334,12 @@ class EyeCareViewModel : ViewModel() {
 
     fun setReminderEnabled(context: Context, enabled: Boolean) {
         EyeTimer.setReminderEnabled(context, enabled)
-        SitReminder.resync(context)
         syncFromStore(context)
     }
 
     fun updateSettings(context: Context, newSettings: AppSettings) {
-        val old = settings
         settings = newSettings
         SettingsStore.save(context, newSettings)
-
-        // 久坐提醒：开关或间隔变化时立即重排（先撤销旧的，避免多个闹钟并存）
-        if (old.sitReminderEnabled != newSettings.sitReminderEnabled ||
-            old.sitIntervalMinutes != newSettings.sitIntervalMinutes
-        ) {
-            // 用户关掉久坐提醒时，通知栏里那条提醒要一起收起（resync 只撤闹钟，
-            // 会留下一条点不掉的旧通知）；其余情况按设置重排即可。
-            if (old.sitReminderEnabled && !newSettings.sitReminderEnabled) {
-                SitReminder.cancel(context)
-            } else {
-                SitReminder.resync(context)
-            }
-        }
 
         if (EyeTimer.guardSetupPause(context)) {
             syncFromStore(context)

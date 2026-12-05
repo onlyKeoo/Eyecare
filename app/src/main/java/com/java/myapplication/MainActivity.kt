@@ -86,7 +86,16 @@ class MainActivity : ComponentActivity() {
     // 点击通知「开始休息」按钮：切换计时状态到休息。
     // 界面侧由 onResume → onForeground → syncFromStore 读到 phaseResting=true 后渲染休息页。
     private fun handleRestNow(intent: Intent?) {
-        if (intent?.action != RestNotifier.ACTION_REST_NOW) return
+        when (intent?.action) {
+            RestNotifier.ACTION_REST_NOW -> Unit // 主动点按钮，免打扰期间也允许。
+            RestNotifier.ACTION_AUTO_REST -> {
+                val state = com.java.myapplication.data.TimerStore.load(this)
+                val settings = com.java.myapplication.data.SettingsStore.load(this)
+                if (!state.awaitingRest || state.quietReminderCycle || !settings.autoFullScreen ||
+                    com.java.myapplication.ui.DndWindow.isActiveAt(settings)) return
+            }
+            else -> return
+        }
         // v2.8.1：先记录「点通知时在用的应用」，再进入休息 —— 顺序不能反：
         // beginRest 会把当前状态落盘，若之后再写目标，那次落盘就带不上它了。
         com.java.myapplication.timer.EyeTimer.recordReturnTarget(this)

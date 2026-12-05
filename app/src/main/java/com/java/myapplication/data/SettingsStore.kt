@@ -2,18 +2,15 @@ package com.java.myapplication.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import com.java.myapplication.notify.RestSoundSource
+import java.io.File
 
 /**
  * 用户设置（v2.3 扩展版）。
  *
- * 字段分四组：
- * - 计时：用眼提醒间隔 / 休息时长 / 每日用眼目标
- * - 提醒：到点自动全屏 / 免打扰时段
- * - 久坐：久坐提醒开关与间隔
- * - 外观：自动夜间模式
- *
- * 所有字段都有默认值，旧版本升级上来时缺失的键会取默认值，不会崩。
+ * 设置模型包含计时、提醒、提示音和外观。
+ * 构造默认值用于全新安装；持久化数据由 [SettingsStore] 按初次使用时的默认值读取。
  */
 data class AppSettings(
     // ============ 计时 ============
@@ -26,17 +23,13 @@ data class AppSettings(
      * 超时二次提醒间隔（分钟，v2.4.0 新增）。
      *
      * 用眼到点后若用户一直不开始休息，每隔该分钟数重复提醒一次，直到开始休息。
-     * 范围 1–30，默认 2。
+     * 范围 1–30，全新安装默认 5。
      */
-    val overdueRemindMinutes: Int = 2,
-    val autoFullScreen: Boolean = true, // 到点是否自动弹出全屏休息页
+    val overdueRemindMinutes: Int = 5,
+    val autoFullScreen: Boolean = false, // 到点是否自动弹出全屏休息页
     val dndEnabled: Boolean = false,    // 免打扰时段开关
     val dndStartMinute: Int = 12 * 60,  // 免打扰开始（当天 0 点起的分钟数，默认 12:00）
     val dndEndMinute: Int = 14 * 60,    // 免打扰结束（默认 14:00）
-
-    // ============ 久坐 ============
-    val sitReminderEnabled: Boolean = true,  // 久坐提醒开关
-    val sitIntervalMinutes: Int = 45,        // 久坐提醒间隔（分钟）
 
     // ============ 提示音（v2.3.6 新增，v2.3.8 换音源） ============
     val restEndSoundEnabled: Boolean = true, // 休息结束时是否播放提示音
@@ -46,9 +39,9 @@ data class AppSettings(
      *
      * v2.3.8 起提示音改为「系统通知铃声 + 短振动」：
      * 通知铃声天生只有一两秒，不再需要设置时长（v2.3.7 的时长选项已移除）。
-     * 振动默认开启 —— 手机扣在桌上时铃声容易被挡住，振动更稳妥。
+     * 新安装默认只播放声音；旧安装仍保留此前的振动设置。
      */
-    val restEndSoundVibrate: Boolean = true,
+    val restEndSoundVibrate: Boolean = false,
 
     /**
      * 休息结束提示音的**音源**（v2.3.12 新增）。
@@ -66,7 +59,7 @@ data class AppSettings(
      *
      * 关闭时不查询使用记录（而不是查了不跳），避免无意义地读系统数据。
      */
-    val returnToAppAfterRest: Boolean = true,
+    val returnToAppAfterRest: Boolean = false,
 
     // ============ 外观 ============
     /** 主题模式（v3.4）：跟随系统 / 浅色 / 深色 */
@@ -79,9 +72,6 @@ data class AppSettings(
     val blurBottomBar: Boolean = true,
 ) {
     companion object {
-        /** 久坐间隔可选值，设置页用 */
-        val SIT_INTERVAL_CHOICES = listOf(30, 45, 60)
-
         /** 超时二次提醒间隔的可调范围（分钟，v2.4.0） */
         val OVERDUE_REMIND_RANGE = 1..30
 
@@ -148,8 +138,6 @@ object SettingsStore {
     private const val KEY_DND_ENABLED = "dnd_enabled"
     private const val KEY_DND_START = "dnd_start_minute"
     private const val KEY_DND_END = "dnd_end_minute"
-    private const val KEY_SIT_ENABLED = "sit_reminder_enabled"
-    private const val KEY_SIT_INTERVAL = "sit_interval_minutes"
     // v2.3.6 新增
     private const val KEY_REST_END_SOUND = "rest_end_sound_enabled"
     // v2.3.8 新增
@@ -159,12 +147,53 @@ object SettingsStore {
     // v2.3.12 新增：提示音音源（存 RestSoundSource 的 name；未知值回退默认）
     private const val KEY_REST_END_SOUND_SOURCE = "rest_end_sound_source"
 
+    private const val KEY_DEFAULTS_PROFILE = "defaults_profile"
+    // 引导、计时或统计可能从未保存过设置；也要识别备份恢复下来的这些旧记录。
+    private val otherPrefs = listOf(
+        "eye_care_onboarding", "eye_care_timer", "eye_care_stats", "eye_care_stats_v2",
+        "eye_care_theme_bridge", "fg_return_cache"
+    )
+
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** 进程启动时先固定缺省值，再允许引导、诊断日志、计时等首次写入。 */
+    internal fun initializeDefaults(context: Context) {
+        resolveSettingsDefaults(context, prefs(context))
+    }
+
+    @Synchronized
+    private fun resolveSettingsDefaults(context: Context, p: SharedPreferences): SettingsDefaults {
+        if (p.contains(KEY_DEFAULTS_PROFILE)) {
+            // 标记来自同一份备份或以前的会话，升级后也不能切换这批用户的默认值。
+            val stored = runCatching { p.getString(KEY_DEFAULTS_PROFILE, null) }.getOrNull()
+            return SettingsDefaults.fromStoredProfile(stored)
+        }
+        val installTimes = runCatching {
+            val info = context.packageManager.getPackageInfo(
+                context.packageName, PackageManager.PackageInfoFlags.of(0L)
+            )
+            InstallTimes(info.firstInstallTime, info.lastUpdateTime)
+        }.getOrNull()
+        val hasPriorWrites = runCatching {
+            p.all.isNotEmpty() || otherPrefs.any {
+                context.getSharedPreferences(it, Context.MODE_PRIVATE).all.isNotEmpty()
+            } || File(context.filesDir, "eyecare-diagnostic.log").exists()
+        }.getOrNull()
+        val defaults = SettingsDefaults.forFirstUse(installTimes, hasPriorWrites)
+        // 只写分流标记，不抄写任何偏好；一旦跨进程，后续产生的数据就不再参与判定。
+        if (p.edit().putString(KEY_DEFAULTS_PROFILE, defaults.storedProfile).commit()) {
+            return defaults
+        }
+        // commit 失败也可能改到内存；用旧默认覆盖，避免本次与重启后的判定不一致。
+        val fallback = SettingsDefaults.LEGACY
+        p.edit().putString(KEY_DEFAULTS_PROFILE, fallback.storedProfile).apply()
+        return fallback
+    }
+
     fun load(context: Context): AppSettings {
         val p = prefs(context)
-        val d = AppSettings()
+        val d = resolveSettingsDefaults(context, p).settings
         return AppSettings(
             workMinutes = p.getInt(KEY_WORK, d.workMinutes),
             restSeconds = p.getInt(KEY_REST, d.restSeconds),
@@ -174,8 +203,6 @@ object SettingsStore {
             dndEnabled = p.getBoolean(KEY_DND_ENABLED, d.dndEnabled),
             dndStartMinute = p.getInt(KEY_DND_START, d.dndStartMinute),
             dndEndMinute = p.getInt(KEY_DND_END, d.dndEndMinute),
-            sitReminderEnabled = p.getBoolean(KEY_SIT_ENABLED, d.sitReminderEnabled),
-            sitIntervalMinutes = p.getInt(KEY_SIT_INTERVAL, d.sitIntervalMinutes),
             restEndSoundEnabled = p.getBoolean(KEY_REST_END_SOUND, d.restEndSoundEnabled),
             restEndSoundVibrate = p.getBoolean(KEY_REST_END_SOUND_VIBRATE, d.restEndSoundVibrate),
             restEndSoundSource = RestSoundSource.fromKey(p.getString(KEY_REST_END_SOUND_SOURCE, null)),
@@ -195,7 +222,9 @@ object SettingsStore {
     }
 
     fun save(context: Context, settings: AppSettings) {
-        prefs(context).edit()
+        val p = prefs(context)
+        resolveSettingsDefaults(context, p)
+        p.edit()
             .putInt(KEY_WORK, settings.workMinutes)
             .putInt(KEY_REST, settings.restSeconds)
             .putInt(KEY_DAILY_GOAL, settings.dailyGoalMinutes)
@@ -204,8 +233,6 @@ object SettingsStore {
             .putBoolean(KEY_DND_ENABLED, settings.dndEnabled)
             .putInt(KEY_DND_START, settings.dndStartMinute)
             .putInt(KEY_DND_END, settings.dndEndMinute)
-            .putBoolean(KEY_SIT_ENABLED, settings.sitReminderEnabled)
-            .putInt(KEY_SIT_INTERVAL, settings.sitIntervalMinutes)
             .putBoolean(KEY_REST_END_SOUND, settings.restEndSoundEnabled)
             .putBoolean(KEY_REST_END_SOUND_VIBRATE, settings.restEndSoundVibrate)
             .putString(KEY_REST_END_SOUND_SOURCE, settings.restEndSoundSource.name)

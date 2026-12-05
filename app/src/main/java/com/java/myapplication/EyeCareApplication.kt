@@ -1,10 +1,12 @@
 package com.java.myapplication
 
 import android.app.Application
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import com.java.myapplication.timer.AlarmScheduler
 import com.java.myapplication.timer.EyeTimer
 import com.java.myapplication.timer.ScreenStateReceiver
 
@@ -21,8 +23,15 @@ class EyeCareApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // 必须先识别首装，下面的诊断和计时初始化会写入本地记录。
+        com.java.myapplication.data.SettingsStore.initializeDefaults(this)
         com.java.myapplication.timer.TimerTrace.init(this)
         com.java.myapplication.timer.TimerTrace.event("Application.onCreate")
+
+        // 首次启动进程的可能是界面、开机广播或旧闹钟；清理不受引导和总开关影响。
+        AlarmScheduler.cancelLegacySitAlarm(this)
+        // 只取消旧版无标签的久坐通知，不动其它通知或渠道设置。
+        getSystemService(NotificationManager::class.java)?.cancel(LEGACY_SIT_NOTIFICATION_ID)
 
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
@@ -37,5 +46,9 @@ class EyeCareApplication : Application() {
 
         // 同步一次真实屏幕状态：息屏中则立即暂停计时，亮屏则起算新周期
         EyeTimer.syncScreenState(this)
+    }
+
+    private companion object {
+        const val LEGACY_SIT_NOTIFICATION_ID = 1002
     }
 }

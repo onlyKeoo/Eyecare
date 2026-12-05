@@ -116,10 +116,9 @@ class AppSettingsTimeTest {
     }
 
     @Test
-    fun `提示音与振动默认都开启`() {
-        // 声 + 振是休息结束「必须被察觉」的默认保障
+    fun `全新安装的休息结束反馈默认只有提示音`() {
         assertTrue(AppSettings().restEndSoundEnabled)
-        assertTrue(AppSettings().restEndSoundVibrate)
+        assertFalse(AppSettings().restEndSoundVibrate)
     }
 
     // ==================== isRestEndVibrateActive（v2.3.9） ====================

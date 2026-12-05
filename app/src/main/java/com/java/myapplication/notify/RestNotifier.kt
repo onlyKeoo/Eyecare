@@ -45,6 +45,7 @@ object RestNotifier {
 
     // 通知「开始休息」按钮携带的 action（MainActivity 据此切换到休息状态）
     const val ACTION_REST_NOW = "com.java.myapplication.ACTION_REST_NOW"
+    const val ACTION_AUTO_REST = "com.java.myapplication.ACTION_AUTO_REST"
 
     /**
      * 标记「本次启动来自提醒通知」（v2.8.1）。
@@ -182,14 +183,14 @@ object RestNotifier {
         // 没权限时不再闭眼调用（系统会静默吞掉，用户只会觉得「这功能坏了」），
         // 降级为普通横幅，并在自检页引导用户去开启。
         // A2：到点自动全屏弹出休息页。
-        // 关键：全屏 Intent 必须带 [ACTION_REST_NOW]，否则系统拉起 MainActivity 后只是
+        // 全屏 Intent 使用 [ACTION_AUTO_REST]，以便入口再次核对免打扰；否则拉起后只是
         // 停回计时页（到点时状态是 awaitingRest），不会真正进入全屏休息页 ——
         // 这正是历史上「到时自动全屏无效」的根因之一。
         if (settings.autoFullScreen && hasFullScreenPermission(context)) {
             val fullScreenPending = PendingIntent.getActivity(
                 context, 1007,
                 Intent(context, MainActivity::class.java).apply {
-                    action = ACTION_REST_NOW
+                    action = ACTION_AUTO_REST
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -277,8 +278,9 @@ object RestNotifier {
      *
      * @param overdueMinutes 当前这一轮超时用眼已持续的分钟数
      * @param totalWorkMinutes 含超时在内的本次连续用眼总时长（分钟）
+     * @param allowFullScreen 本轮曾在免打扰中静默时，恢复后只能走横幅
      */
-    fun notifyOverdueReminder(context: Context, overdueMinutes: Int, totalWorkMinutes: Int) {
+    fun notifyOverdueReminder(context: Context, overdueMinutes: Int, totalWorkMinutes: Int, allowFullScreen: Boolean) {
         ensureChannel(context)
 
         if (!canPostNotifications(context)) return
@@ -310,11 +312,11 @@ object RestNotifier {
             .setAutoCancel(true)
             .setContentIntent(contentPending)
 
-        if (settings.autoFullScreen && hasFullScreenPermission(context)) {
+        if (allowFullScreen && settings.autoFullScreen && hasFullScreenPermission(context)) {
             val fullScreenPending = PendingIntent.getActivity(
                 context, 1007,
                 Intent(context, MainActivity::class.java).apply {
-                    action = ACTION_REST_NOW
+                    action = ACTION_AUTO_REST
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

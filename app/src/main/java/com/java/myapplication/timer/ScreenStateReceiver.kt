@@ -9,11 +9,9 @@ import android.content.Intent
  * - 亮屏（含解锁）：重置并开始用眼计时；
  * - 息屏：暂停计时并撤销到点闹钟，息屏期间系统不会有任何本应用的唤醒源。
  *
- * v2.3：同步接管久坐提醒的排定/撤销，保证息屏期间也不留唤醒源。
- *
  * v2.6.12（修「息屏后亮屏误弹超时」）：[android.content.Intent.ACTION_SCREEN_ON] 与
  * [android.content.Intent.ACTION_USER_PRESENT] 是**两次独立广播**，同一次亮屏会先发
- * SCREEN_ON（还没解锁）再发 USER_PRESENT。曾一度让 SCREEN_ON 只同步久坐提醒、不调
+ * SCREEN_ON（还没解锁）再发 USER_PRESENT。曾一度只在 USER_PRESENT 调用
  * [EyeTimer.onScreenOn]，以「避免同一轮亮屏被处理两次」。
  *
  * ⚠️ v2.6.21 回归修复：上面那种拆法是错的，已还原为两者都调 [EyeTimer.onScreenOn]。
@@ -35,14 +33,8 @@ class ScreenStateReceiver : BroadcastReceiver() {
         when {
             // 两者都要触发 onScreenOn：USER_PRESENT 只在「解锁」时发，
             // SCREEN_ON 覆盖面更广（未锁屏的亮屏只有它）。幂等由 consumeScreenOnEdge 保证。
-            startsScreenOnSession(intent.action) -> {
-                EyeTimer.onScreenOn(context)
-                SitReminder.resync(context)
-            }
-            intent.action == Intent.ACTION_SCREEN_OFF -> {
-                EyeTimer.onScreenOff(context)
-                AlarmScheduler.cancelSitAlarm(context)
-            }
+            startsScreenOnSession(intent.action) -> EyeTimer.onScreenOn(context)
+            intent.action == Intent.ACTION_SCREEN_OFF -> EyeTimer.onScreenOff(context)
         }
     }
 

@@ -136,10 +136,6 @@ internal fun SettingsRouteContent(
                 SettingsEntry("护眼模式", "全屏提醒、超时提醒、免打扰、提示音、返回原应用") {
                     onOpen(SettingsRoute.Reminder)
                 }
-                HyperDivider()
-                SettingsEntry("久坐提醒", "按间隔提醒起身活动") {
-                    onOpen(SettingsRoute.Sit)
-                }
             }
             Spacer(Modifier.height(HyperSpace.Section))
             HyperSection {
@@ -232,10 +228,16 @@ internal fun SettingsRouteContent(
             HyperSection(title = "免打扰") {
                 SwitchRow(
                     title = "启用免打扰时段",
-                    subtitle = "时段内只计时不打扰，出时段自动恢复",
+                    subtitle = "继续计时，可主动休息；不弹出提醒，结束后不补发",
                     checked = s.dndEnabled,
                     onChecked = { v ->
-                        update({ it.copy(dndEnabled = v) }, if (v) "免打扰时段已开启" else "免打扰时段已关闭")
+                        val current = viewModel.settings
+                        val message = when {
+                            !v -> "免打扰时段已关闭"
+                            current.dndStartMinute == current.dndEndMinute -> "请设置不同的开始和结束时间"
+                            else -> "免打扰时段已开启"
+                        }
+                        update({ it.copy(dndEnabled = v) }, message)
                     },
                 )
                 AnimatedVisibility(
@@ -249,7 +251,9 @@ internal fun SettingsRouteContent(
                             title = "开始",
                             minuteOfDay = s.dndStartMinute,
                             onPick = { v ->
-                                update({ it.copy(dndStartMinute = v) }, "免打扰开始：${AppSettings.formatMinuteOfDay(v)}")
+                                update({ it.copy(dndStartMinute = v) }, if (v == viewModel.settings.dndEndMinute) {
+                                    "开始和结束相同，免打扰不生效"
+                                } else "免打扰开始：${AppSettings.formatMinuteOfDay(v)}")
                             },
                         )
                         HyperDivider(startInset = 16.dp)
@@ -257,9 +261,19 @@ internal fun SettingsRouteContent(
                             title = "结束",
                             minuteOfDay = s.dndEndMinute,
                             onPick = { v ->
-                                update({ it.copy(dndEndMinute = v) }, "免打扰结束：${AppSettings.formatMinuteOfDay(v)}")
+                                update({ it.copy(dndEndMinute = v) }, if (v == viewModel.settings.dndStartMinute) {
+                                    "开始和结束相同，免打扰不生效"
+                                } else "免打扰结束：${AppSettings.formatMinuteOfDay(v)}")
                             },
                         )
+                        if (s.dndStartMinute == s.dndEndMinute) {
+                            Text(
+                                text = "开始和结束时间相同，免打扰尚未生效。",
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                color = MiuixTheme.colorScheme.error,
+                                style = MiuixTheme.textStyles.footnote1,
+                            )
+                        }
                     }
                 }
             }
@@ -307,47 +321,6 @@ internal fun SettingsRouteContent(
                         )
                     },
                 )
-            }
-        }
-
-        SettingsRoute.Sit -> SubPage("久坐提醒", onBack = onBack) {
-            Spacer(Modifier.height(HyperSpace.Tight))
-            HyperSection {
-                SwitchRow(
-                    title = "久坐提醒",
-                    subtitle = "与用眼提醒独立计时",
-                    checked = s.sitReminderEnabled,
-                    onChecked = { v ->
-                        update({ it.copy(sitReminderEnabled = v) }, if (v) "久坐提醒已开启" else "久坐提醒已关闭")
-                    },
-                )
-                AnimatedVisibility(
-                    visible = s.sitReminderEnabled,
-                    enter = fadeIn(tween(180)) + expandVertically(tween(180)),
-                    exit = fadeOut(tween(120)) + shrinkVertically(tween(120)),
-                ) {
-                    Column {
-                        HyperDivider(startInset = 16.dp)
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                            Text(
-                                text = "提醒间隔",
-                                style = MiuixTheme.textStyles.title4,
-                                color = MiuixTheme.colorScheme.onSurface,
-                            )
-                            // 三档按钮换成滚轮（v3.9），与其余时间设置同一套交互。
-                            // 仍限定在 30/45/60 三档内，滚动只在这三个值之间移动。
-                            SitIntervalWheel(
-                                current = s.sitIntervalMinutes,
-                                onPick = { minutes ->
-                                    update(
-                                        { it.copy(sitIntervalMinutes = minutes) },
-                                        "久坐提醒间隔：$minutes 分钟",
-                                    )
-                                },
-                            )
-                        }
-                    }
-                }
             }
         }
 
@@ -438,7 +411,6 @@ internal sealed interface SettingsRoute {
     data object Home : SettingsRoute { override val key = "home" }
     data object Timing : SettingsRoute { override val key = "timing" }
     data object Reminder : SettingsRoute { override val key = "reminder" }
-    data object Sit : SettingsRoute { override val key = "sit" }
     data object Appearance : SettingsRoute { override val key = "appearance" }
     data object About : SettingsRoute { override val key = "about" }
     data object References : SettingsRoute { override val key = "references" }
@@ -449,7 +421,6 @@ internal sealed interface SettingsRoute {
             Home.key -> Home
             Timing.key -> Timing
             Reminder.key -> Reminder
-            Sit.key -> Sit
             Appearance.key -> Appearance
             About.key -> About
             References.key -> References
@@ -648,25 +619,6 @@ private fun DualWheelSheet(
             ) { Text("确定", style = MiuixTheme.textStyles.button) }
         }
     }
-}
-
-/**
- * 久坐提醒间隔：滚轮，但只在 30/45/60 三档之间滚动。
- *
- * 为什么不用 IntWheelRow：那会允许 31、47 这类值，
- * 而这一项的产品定义就是三档（[AppSettings.SIT_INTERVAL_CHOICES]）。
- */
-@Composable
-private fun SitIntervalWheel(current: Int, onPick: (Int) -> Unit) {
-    val choices = AppSettings.SIT_INTERVAL_CHOICES
-    val index = choices.indexOf(current).coerceAtLeast(0)
-    NumberPicker(
-        value = index,
-        onValueChange = { i -> choices.getOrNull(i)?.let(onPick) },
-        range = choices.indices,
-        label = { i -> "${choices.getOrElse(i) { choices.first() }} 分钟" },
-        modifier = Modifier.fillMaxWidth(),
-    )
 }
 
 /** 大跨度设置用的行：点开双栏滚轮，摘要显示「X 小时 Y 分钟」。 */
@@ -869,7 +821,9 @@ internal fun SettingsScreen(
         saver = listSaver<SnapshotStateList<SettingsRoute>, String>(
             save = { list -> list.map { it.key } },
             restore = { keys ->
-                mutableStateListOf(*keys.map(SettingsRoute::fromKey).toTypedArray())
+                // 旧版保存的「久坐」路由已删除，不让它被还原成重复的设置首页。
+                val routes = keys.filterNot { it == "sit" }.map(SettingsRoute::fromKey)
+                mutableStateListOf(*routes.ifEmpty { listOf(SettingsRoute.Home) }.toTypedArray())
             },
         ),
     ) { mutableStateListOf<SettingsRoute>(SettingsRoute.Home) }
@@ -913,16 +867,6 @@ internal fun SettingsScreen(
         entry<SettingsRoute.Reminder> {
             SettingsRouteContent(
                 route = SettingsRoute.Reminder,
-                viewModel = viewModel,
-                context = context,
-                snackbarHostState = snackbarHostState,
-                onOpen = {},
-                onBack = { popSettings(stack) },
-            )
-        }
-        entry<SettingsRoute.Sit> {
-            SettingsRouteContent(
-                route = SettingsRoute.Sit,
                 viewModel = viewModel,
                 context = context,
                 snackbarHostState = snackbarHostState,

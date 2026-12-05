@@ -80,7 +80,6 @@ object EyeTimer {
         if (!OnboardingStore.finishSetup(context, completed)) return false
         sawScreenOff = false
         resync(context, notifyMissed = false)
-        SitReminder.resync(context)
         return true
     }
 
@@ -101,7 +100,6 @@ object EyeTimer {
         AlarmScheduler.cancelWorkAlarm(context)
         AlarmScheduler.cancelOverdueReminder(context)
         if (!state.phaseResting) AlarmScheduler.cancelRestAlarm(context)
-        SitReminder.cancel(context)
         RestNotifier.cancelReminder(context)
         if (!state.phaseResting) RestOverlayService.stop(context)
         return true
@@ -112,10 +110,6 @@ object EyeTimer {
 
     private fun restMs(context: Context): Long =
         SettingsStore.load(context).restSeconds * 1000L
-
-    /** 超时二次提醒间隔毫秒（v2.4.0） */
-    private fun overdueMs(context: Context): Long =
-        SettingsStore.load(context).overdueRemindMinutes * 60 * 1000L
 
     /**
      * 当前周期已累计的亮屏用眼毫秒 = 已落盘累计 + 本次亮屏已过去时长。
@@ -280,7 +274,9 @@ object EyeTimer {
         recordedGeneration = accumGeneration + 1L,
         accumStartWallMs = if (screenOn) at else -1L,
         screenOnAt = if (screenOn) at else -1L,
-        offAt = if (screenOn) -1L else at
+        offAt = if (screenOn) -1L else at,
+        quietReminderCycle = false,
+        nextOverdueAt = -1L
     )
 
     /**
@@ -353,10 +349,21 @@ object EyeTimer {
         return (curAccum - workMs(context)).coerceAtLeast(0L)
     }
 
-    /** 免打扰时段判断：避开免打扰，避免打扰用户 */
-    private fun shouldNotify(context: Context): Boolean {
+    /** 自愈不能覆盖已经安排的超时提醒，否则反复切回应用会一直往后推。 */
+    private fun pendingOverdueAt(state: TimerState, at: Long, settings: AppSettings): Long =
+        state.nextOverdueAt.takeIf { it > at }
+            ?: (at + settings.overdueRemindMinutes * 60_000L)
+
+    // 已有时刻在过去时，只排下一轮，不在回前台时补发。
+    private fun rearmOverdue(context: Context, state: TimerState, at: Long) {
         val settings = SettingsStore.load(context)
-        return !DndWindow.isInDndWindow(settings, StatsStore.minuteOfDay())
+        val next = pendingOverdueAt(state, at, settings)
+        val quiet = state.quietReminderCycle || DndWindow.suppresses(settings, at, state.nextOverdueAt)
+        if (quiet != state.quietReminderCycle || next != state.nextOverdueAt) {
+            TimerStore.save(context, state.copy(quietReminderCycle = quiet, nextOverdueAt = next))
+        }
+        if (DndWindow.isActiveAt(settings, at)) RestNotifier.cancelReminder(context)
+        AlarmScheduler.scheduleOverdueReminder(context, next)
     }
 
     // ==================== 亮屏 / 息屏 ====================
@@ -395,6 +402,19 @@ object EyeTimer {
         val leftLong = s.offAt > 0 && t - s.offAt >= LONG_OFF_RESET_MS
 
         if (s.awaitingRest) {
+            val settings = SettingsStore.load(context)
+            if (!leftLong && (s.quietReminderCycle || DndWindow.suppresses(settings, t, s.nextOverdueAt))) {
+                // 本轮已经静默过：回到前台、解锁不能把它重新当成首提醒。
+                val resumed = s.copy(
+                    screenOnAt = s.screenOnAt.takeIf { it > 0 } ?: t,
+                    offAt = -1L,
+                    quietReminderCycle = true,
+                    overdueCounting = true,
+                )
+                TimerStore.save(context, resumed)
+                rearmOverdue(context, resumed, t)
+                return
+            }
             if (leftLong) {
                 // 息屏够久 = 用户已放下手机：作废「到点未休息」，
                 // 清空用眼计时与超时态，亮屏后从 0 安静重新起算（不再弹超时）。
@@ -430,7 +450,8 @@ object EyeTimer {
                         offAt = -1L,
                         awaitingRest = false,
                         overdueCounting = false,
-                        overdueRecordedMs = 0L
+                        overdueRecordedMs = 0L,
+                        nextOverdueAt = -1L
                     )
                 )
                 AlarmScheduler.cancelOverdueReminder(context)
@@ -631,6 +652,15 @@ object EyeTimer {
         // 也不再重复提醒）；是否作废该状态交由亮屏时按息屏时长判定：
         // 短息屏（< 阈值）续算剩余时间，长息屏清零重算并作废超时态。
         if (s.awaitingRest) {
+            val quiet = s.quietReminderCycle ||
+                DndWindow.suppresses(SettingsStore.load(context), t, s.nextOverdueAt)
+            if (quiet) {
+                // 保留本轮静默标记：短锁屏回来仍等正常超时提醒，长锁屏照旧开新一轮。
+                TimerStore.save(context, f.copy(offAt = t, overdueCounting = false, quietReminderCycle = true))
+                AlarmScheduler.cancelOverdueReminder(context)
+                RestNotifier.cancelReminder(context)
+                return
+            }
             // v2.6.12：息屏即作废「到点未休息」超时态（不再等亮屏按息屏时长判定）。
             // 先把超时时长结算入统计，再清掉 awaitingRest / overdueCounting，
             // 从根本上杜绝「息屏→亮屏」误弹超时提醒。
@@ -641,6 +671,7 @@ object EyeTimer {
                     offAt = t,
                     awaitingRest = false,
                     overdueCounting = false,
+                    nextOverdueAt = -1L,
                     overdueRecordedMs = overdueRecordedAfter(context, s, t),
                     recordedAccumMs = mark
                 )
@@ -688,7 +719,8 @@ object EyeTimer {
         s = rollOverIfDayChanged(context, s, now()).also { if (it !== s) TimerStore.save(context, it) }
 
         val t = now()
-        val workMs = workMs(context)
+        val settings = SettingsStore.load(context)
+        val workMs = settings.workMinutes * 60_000L
         // v2.6.17：`elapsed` 必须由**本函数已持有的 s** 算出，不能再调 elapsedMs()
         // 重新 load 一次 —— 两次读取之间状态可能已被其它出口改写（息屏广播、
         // resync 亮屏、闹钟并发），判据与随后结算用的累计就会来自不同的快照，
@@ -732,6 +764,12 @@ object EyeTimer {
         //
         // 现在改为在**用户点击通知横幅的那一刻**记录（见 [recordReturnTarget]）：
         // 那一刻用户刚操作过、系统处于唤醒态，事件已经落盘，可靠得多。
+        // 闹钟或回前台可能晚于真正到点；不要把免打扰时错过的提醒补发出来。
+        val dueAt = if (s.screenOnAt > 0 && s.workAccumMs <= workMs) {
+            s.screenOnAt + (workMs - s.workAccumMs)
+        } else t
+        val quiet = s.quietReminderCycle || DndWindow.suppresses(settings, t, dueAt)
+        val next = t + settings.overdueRemindMinutes * 60_000L
         val deadlineState = settled.copy(
             workAccumMs = curAccum,
             screenOnAt = t,
@@ -739,6 +777,8 @@ object EyeTimer {
             awaitingRest = true,
             overdueCounting = true,
             overdueRecordedMs = 0L,
+            quietReminderCycle = quiet,
+            nextOverdueAt = next,
             // 到点前的那段已在上一步结算；之后累计的「超时段」从 t 起算，
             // 故段起点重置为 t，且已记基准抬到 workMs（超时段从 0 开始计）。
             accumStartWallMs = t
@@ -746,12 +786,9 @@ object EyeTimer {
         TimerStore.save(context, deadlineState)
         AlarmScheduler.cancelWorkAlarm(context)
         // 排超时二次提醒（未休息则每 overdueMs 重复）
-        AlarmScheduler.scheduleOverdueReminder(context, t + overdueMs(context))
-        if (notify && shouldNotify(context)) {
-            // 一次 load 取两个值（原来 load 两次），并把真实间隔传给通知文案
-            val settings = SettingsStore.load(context)
-            RestNotifier.notifyRestReminder(context, settings.workMinutes, settings.restSeconds)
-        }
+        AlarmScheduler.scheduleOverdueReminder(context, next)
+        if (quiet) return
+        if (notify) RestNotifier.notifyRestReminder(context, settings.workMinutes, settings.restSeconds)
         // v2.4.2 到点强制全屏：改用「悬浮窗」绕开 Android 15/16 对全屏通知的限制。
         // 语义 = 「到点不等用户点击，直接开始休息并全屏展示」。
         // 触发条件与产品约定严格一致：
@@ -759,8 +796,7 @@ object EyeTimer {
         //   - 息屏/锁屏           → 不动（屏没亮谈不上护眼）
         //   - App 在前台          → 直接 beginRest，由 App 内休息页渲染倒计时
         //   - App 在后台 + 亮屏   → beginRest + 后台全屏 Overlay 盖住其他应用
-        val autoSettings = SettingsStore.load(context)
-        if (autoSettings.autoFullScreen && isScreenOn(context)) {
+        if (settings.autoFullScreen && isScreenOn(context)) {
             if (AppForeground.isForeground) {
                 // 前台：自动进入休息，Compose 会随状态切成休息页
                 beginRest(context)
@@ -769,7 +805,7 @@ object EyeTimer {
                 // 后台亮屏且有悬浮窗权限：先真正开始休息（写状态机），再叠全屏覆盖
                 beginRest(context)
                 RestOverlayService.startIfScreenOn(
-                    context, autoSettings.restSeconds, TimerStore.load(context).tipIndex
+                    context, settings.restSeconds, TimerStore.load(context).tipIndex
                 )
             }
             // 后台但无悬浮窗权限：降级——保持横幅（onWorkDeadline 上方已发），
@@ -802,21 +838,28 @@ object EyeTimer {
             return
         }
 
-        // 结算这段超时时长入统计
+        // 已替换的闹钟仍可能在途；不能抢跑新排的提醒。
+        if (s.nextOverdueAt > t) return
+        val settings = SettingsStore.load(context)
+        val suppress = DndWindow.suppresses(settings, t, s.nextOverdueAt)
+        val quiet = s.quietReminderCycle || suppress
+        val next = t + settings.overdueRemindMinutes * 60_000L
         recordOverdue(context, s, t)
         TimerStore.save(context, s.copy(
             screenOnAt = if (s.screenOnAt > 0) s.screenOnAt else t,
             overdueCounting = true,
-            overdueRecordedMs = overdueRecordedAfter(context, s, t)
+            overdueRecordedMs = overdueRecordedAfter(context, s, t),
+            quietReminderCycle = quiet,
+            nextOverdueAt = next,
         ))
-        // 继续排下一次超时提醒
-        AlarmScheduler.scheduleOverdueReminder(context, t + overdueMs(context))
-        if (shouldNotify(context)) {
-            val settings = SettingsStore.load(context)
-            val totalMin = (elapsedMs(context) / 60_000L).toInt()
-            val overdueMin = (totalMin - settings.workMinutes).coerceAtLeast(0)
-            RestNotifier.notifyOverdueReminder(context, overdueMin, totalMin)
+        AlarmScheduler.scheduleOverdueReminder(context, next)
+        if (suppress) {
+            if (DndWindow.isActiveAt(settings, t)) RestNotifier.cancelReminder(context)
+            return
         }
+        val totalMin = (accumulatedAt(s, t) / 60_000L).toInt()
+        val overdueMin = (totalMin - settings.workMinutes).coerceAtLeast(0)
+        RestNotifier.notifyOverdueReminder(context, overdueMin, totalMin, allowFullScreen = !quiet)
     }
 
     /**
@@ -903,7 +946,8 @@ object EyeTimer {
 
     /** 休息自然结束：记录统计、提示音收尾并衔接下一个用眼周期 */
     fun finishRest(context: Context) {
-        val s = rollOverIfDayChanged(context, TimerStore.load(context), now())
+        val t = now()
+        val s = rollOverIfDayChanged(context, TimerStore.load(context), t)
         // 幂等闸门：休息页 ticker 到点与 ACTION_REST_DONE 闹钟可能同时到达，
         // 先到者落盘 phaseResting=false，后到者直接返回 —— 这也是「只响一声」的根本保证。
         if (!s.phaseResting) return
@@ -918,6 +962,7 @@ object EyeTimer {
         //
         // 现在把「退出休息态」变成无条件执行的一步：无论跳转、通知、提示音
         // 哪一步失败，状态机都必定退出休息态。
+        val quietEnd = DndWindow.suppresses(settings, t, s.restStart + settings.restSeconds * 1000L)
         var returnEnabled = false
         var launched = false
         var returnPkg: String? = null
@@ -930,6 +975,8 @@ object EyeTimer {
             //    在部分 ROM 上会一声都不响，且我们既控制不了也查不出原因）；
             // 2. 振动由 [RestVibrator] 自己发，走「通知」用途，不再被系统的触摸振动设置丢掉；
             // 3. 通知固定静默，只负责在通知栏留一条痕迹。
+            // 仍执行 finally，照常结算并进入下一轮，但不播报、不切走当前应用。
+            if (quietEnd) return
             if (settings.restEndSoundEnabled) {
                 RestSoundPlayer.play(context, settings.restEndSoundSource)
             }
@@ -1166,9 +1213,10 @@ object EyeTimer {
             } else if (screenOn) {
                 val resumed = if (s.screenOnAt > 0) s else s.copy(screenOnAt = t)
                 recordOverdue(context, resumed, t)
-                TimerStore.save(context, resumed.copy(offAt = -1L, overdueCounting = true,
-                    overdueRecordedMs = overdueRecordedAfter(context, resumed, t)))
-                AlarmScheduler.scheduleOverdueReminder(context, t + overdueMs(context))
+                val updated = resumed.copy(offAt = -1L, overdueCounting = true,
+                    overdueRecordedMs = overdueRecordedAfter(context, resumed, t))
+                TimerStore.save(context, updated)
+                rearmOverdue(context, updated, t)
             } else {
                 val f = frozen(s, t)
                 recordOverdue(context, s, t)

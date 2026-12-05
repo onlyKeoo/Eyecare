@@ -91,7 +91,11 @@ data class TimerState(
      * 由 [com.java.myapplication.timer.EyeTimer.finishRest] 置位，
      * 界面显示一次后清掉，避免每次进页面都弹。
      */
-    val returnNoticePending: Boolean = false
+    val returnNoticePending: Boolean = false,
+
+    // 时段内跳过的首提醒不会在回前台时补成弹窗或全屏。
+    val quietReminderCycle: Boolean = false,
+    val nextOverdueAt: Long = -1L
 )
 
 object TimerStore {
@@ -117,6 +121,8 @@ object TimerStore {
     // v2.8.0
     private const val KEY_RETURN_TARGET_PKG = "return_target_pkg"
     private const val KEY_RETURN_NOTICE_PENDING = "return_notice_pending"
+    private const val KEY_QUIET_REMINDER_CYCLE = "quiet_reminder_cycle"
+    private const val KEY_NEXT_OVERDUE_AT = "next_overdue_at"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -139,7 +145,9 @@ object TimerStore {
             accumGeneration = p.getLong(KEY_ACCUM_GENERATION, 0L),
             recordedGeneration = p.getLong(KEY_RECORDED_GENERATION, 0L),
             returnTargetPkg = p.getString(KEY_RETURN_TARGET_PKG, null),
-            returnNoticePending = p.getBoolean(KEY_RETURN_NOTICE_PENDING, false)
+            returnNoticePending = p.getBoolean(KEY_RETURN_NOTICE_PENDING, false),
+            quietReminderCycle = p.getBoolean(KEY_QUIET_REMINDER_CYCLE, false),
+            nextOverdueAt = p.getLong(KEY_NEXT_OVERDUE_AT, -1L)
         )
     }
 
@@ -161,6 +169,8 @@ object TimerStore {
             .putLong(KEY_RECORDED_GENERATION, state.recordedGeneration)
             .putString(KEY_RETURN_TARGET_PKG, state.returnTargetPkg)
             .putBoolean(KEY_RETURN_NOTICE_PENDING, state.returnNoticePending)
+            .putBoolean(KEY_QUIET_REMINDER_CYCLE, state.quietReminderCycle)
+            .putLong(KEY_NEXT_OVERDUE_AT, state.nextOverdueAt)
         // 引导暂停跨两个 preferences 文件；解除门闩前必须确认冻结状态已落盘。
         return if (synchronous) editor.commit() else {
             editor.apply()

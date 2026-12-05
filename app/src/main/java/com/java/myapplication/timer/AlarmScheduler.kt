@@ -18,13 +18,14 @@ object AlarmScheduler {
 
     const val ACTION_WORK_DONE = "com.java.myapplication.ACTION_WORK_DONE"
     const val ACTION_REST_DONE = "com.java.myapplication.ACTION_REST_DONE"
-    const val ACTION_SIT_DONE = "com.java.myapplication.ACTION_SIT_DONE"
     const val ACTION_OVERDUE = "com.java.myapplication.ACTION_OVERDUE"
 
     private const val REQUEST_WORK = 2001
     private const val REQUEST_REST = 2002
-    private const val REQUEST_SIT = 2003
     private const val REQUEST_OVERDUE = 2004
+
+    private const val LEGACY_ACTION_SIT_DONE = "com.java.myapplication.ACTION_SIT_DONE"
+    private const val LEGACY_REQUEST_SIT = 2003
 
     fun scheduleWorkDeadline(context: Context, triggerAt: Long) {
         if (OnboardingStore.isSetupPending(context)) {
@@ -36,15 +37,6 @@ object AlarmScheduler {
 
     fun scheduleRestDeadline(context: Context, triggerAt: Long) {
         setAlarm(context, triggerAt, pendingIntent(context, ACTION_REST_DONE, REQUEST_REST))
-    }
-
-    /** 久坐提醒：与 20-20-20 周期独立，按设定间隔重复唤醒（亮屏期间才有效） */
-    fun scheduleSitReminder(context: Context, triggerAt: Long) {
-        if (OnboardingStore.isSetupPending(context)) {
-            cancelSitAlarm(context)
-            return
-        }
-        setAlarm(context, triggerAt, pendingIntent(context, ACTION_SIT_DONE, REQUEST_SIT))
     }
 
     /**
@@ -74,9 +66,15 @@ object AlarmScheduler {
         alarmManager(context).cancel(pendingIntent(context, ACTION_REST_DONE, REQUEST_REST))
     }
 
-    fun cancelSitAlarm(context: Context) {
-        TimerTrace.alarm("cancel", detail = ACTION_SIT_DONE)
-        alarmManager(context).cancel(pendingIntent(context, ACTION_SIT_DONE, REQUEST_SIT))
+    internal fun cancelLegacySitAlarm(context: Context) {
+        // 旧版使用显式广播，组件、action、请求码和不可变标志都要保持一致。
+        // 仅查找系统已有的凭据；首次安装或重启后凭据不存在时，不新建一个。
+        val existing = PendingIntent.getBroadcast(
+            context, LEGACY_REQUEST_SIT, timerIntent(context, LEGACY_ACTION_SIT_DONE),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        ) ?: return
+        alarmManager(context).cancel(existing)
+        existing.cancel()
     }
 
     /**
@@ -106,15 +104,15 @@ object AlarmScheduler {
     private fun alarmManager(context: Context): AlarmManager =
         context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-    private fun pendingIntent(context: Context, action: String, requestCode: Int): PendingIntent {
-        // 显式组件：无 intent-filter 的接收器只能被显式 intent 触发，
-        // 隐式包级 intent 会被系统静默丢弃（此前后台到点不提醒的根因）
-        val intent = Intent(context, TimerReceiver::class.java).setAction(action)
-        return PendingIntent.getBroadcast(
-            context, requestCode, intent,
+    // 无 intent-filter 的接收器只能被显式 intent 触发，隐式包级 intent 会被系统静默丢弃。
+    private fun timerIntent(context: Context, action: String): Intent =
+        Intent(context, TimerReceiver::class.java).setAction(action)
+
+    private fun pendingIntent(context: Context, action: String, requestCode: Int): PendingIntent =
+        PendingIntent.getBroadcast(
+            context, requestCode, timerIntent(context, action),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-    }
 
     private fun setAlarm(context: Context, triggerAt: Long, pi: PendingIntent) {
         TimerTrace.alarm("schedule", triggerAt, "inMs=${triggerAt - System.currentTimeMillis()}")

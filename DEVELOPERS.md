@@ -34,10 +34,10 @@ app/src/main/java/com/java/myapplication/
 │   ├── OnboardingStore.kt       引导完成标记 + 引导期间暂停门闩
 │   ├── ScreenTimeStore.kt       系统亮屏时长读取（统计口径来源）
 │   └── ThemeMode.kt / ThemeBridge.kt   主题模式与系统栏联动
-├── timer/                       状态机、闹钟调度、广播接收器、久坐提醒
+├── timer/                       状态机、闹钟调度、广播接收器
 │   ├── EyeTimer.kt              核心状态机（风险最高的文件）
 │   ├── SetupPause.kt            引导期间冻结/恢复的纯函数
-│   ├── AlarmScheduler.kt        用眼 / 超时 / 久坐闹钟
+│   ├── AlarmScheduler.kt        用眼 / 休息 / 超时闹钟
 │   └── TimerTrace.kt            诊断日志（供「设置 → 诊断日志」导出）
 ├── notify/                      通知、提示音、振动、全屏休息悬浮窗服务
 └── ui/

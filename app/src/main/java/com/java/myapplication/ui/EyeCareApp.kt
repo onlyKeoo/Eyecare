@@ -319,23 +319,23 @@ fun EyeCareApp(viewModel: EyeCareViewModel = viewModel()) {
     LaunchedEffect(viewModel.phase) {
         val was = previousPhase
         previousPhase = viewModel.phase
-        if (was == RestPhase.RESTING && viewModel.phase == RestPhase.IDLE) {
+        if (was == RestPhase.RESTING && viewModel.phase == RestPhase.IDLE && viewModel.showRestCompletion) {
             snackbarHostState.showSnackbar("休息完成，继续加油")
         }
     }
 
     // 休息结束但没能返回原应用：进入前台时补一条说明（标记持久化，不会丢）
-    LaunchedEffect(viewModel.phase) {
+    LaunchedEffect(viewModel.phase, viewModel.inDndWindow) {
         if (viewModel.phase == RestPhase.IDLE) {
             val msg = viewModel.takeReturnNotice(context)
-            if (msg != null) snackbarHostState.showSnackbar(msg)
+            if (msg != null && !viewModel.inDndWindow) snackbarHostState.showSnackbar(msg)
         }
     }
 
     // 到点提醒：用弹层确认「现在休息 / 稍后再说」。
     // 用 OverlayDialog 而不是 Material AlertDialog —— 后者是方角+系统蓝，
     // 一出现就会把整套观感打断。
-    if (viewModel.phase == RestPhase.AWAITING) {
+    if (viewModel.showRestPrompt) {
         val haptic = LocalHapticFeedback.current
         LaunchedEffect(Unit) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
