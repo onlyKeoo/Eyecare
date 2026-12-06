@@ -6,13 +6,19 @@
 
 不联网 · 无广告 · 无账号 · 不收集任何数据
 
-[![Version](https://img.shields.io/badge/version-v2.10.0-2E7D32)](DEVELOPERS.md)
+[![Version](https://img.shields.io/badge/version-v2.10.1-2E7D32)](DEVELOPERS.md)
 [![Android](https://img.shields.io/badge/Android-13%2B-3DDC84?logo=android&logoColor=white)](#)
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-GPL--3.0-2E7D32)](#许可证)
 
 </div>
 
 ---
+
+## 为什么做它
+
+我平时手机用得比较多，眼睛也时常干涩。搜索缓解眼睛疲劳的方法时，我看到了 20-20-20 法则：每用眼 20 分钟，就望向 20 英尺（约 6 米）外至少 20 秒。方法简单，真正坚持却不容易——刷短视频时常常忘了时间；手机自带的计时器又会响铃、打断当前正在使用的应用。
+
+于是我做了「护眼时光」，想让提醒来帮我记住休息，同时尽量不打断手头正在做的事。它首先是为了解决我自己的问题；每个人的习惯不同，这款应用未必适合所有人。
 
 ## 这是什么
 

@@ -30,8 +30,8 @@ android {
         // 2.9.0 已经对应一份已发布的源码，而 38 这个码先后给过 5 个实验包。
         // 再挂同一个名字，就出现「一个版本号对应多份源码」——发布时无法溯源。
         // 体量上也够一个次版本号：界面全部重写，不是修补。
-        versionCode = 39
-        versionName = "2.10.0"
+        versionCode = 40
+        versionName = "2.10.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
