@@ -13,11 +13,16 @@ import android.os.Build
  */
 object AppInfo {
 
+    private const val GITHUB_REPO = "onlyKeoo/Eyecare"
+
     /** 开源仓库地址（应用内可点击跳转） */
-    const val REPO_URL = "https://github.com/onlyKeoo/Eyecare"
+    const val REPO_URL = "https://github.com/$GITHUB_REPO"
 
     /** 仓库地址的短展示形式（去掉 https:// 前缀，省界面空间） */
-    const val REPO_URL_SHORT = "github.com/onlyKeoo/Eyecare"
+    const val REPO_URL_SHORT = "github.com/$GITHUB_REPO"
+
+    const val RELEASES_URL = "$REPO_URL/releases"
+    const val LATEST_RELEASE_API_URL = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
 
     /**
      * 读取当前安装包的版本名（如 "2.3.13"）。

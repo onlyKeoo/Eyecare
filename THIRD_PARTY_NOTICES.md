@@ -24,21 +24,17 @@
 
 | 组件 | 版本 | 许可证 | 用途 | 证据 |
 |---|---|---|---|---|
-| `top.yukonga.miuix.kmp:miuix-ui` / `-core` / `-preference` / `-icons` / `-squircle` / `-shader` / `-blur` | 0.9.4 | Apache-2.0 | 组件库、主题、图标、圆角裁剪、背景模糊 | `app/build.gradle.kts`、`gradle/libs.versions.toml`；POM `<licenses>` 声明 |
+| `top.yukonga.miuix.kmp:miuix-ui` / `-core` / `-preference` / `-icons-symbol` / `-squircle` / `-blur` / `-glass` / `-material` | 0.9.5-rc06 | Apache-2.0 | 组件、主题、符号图标、圆角、玻璃材质与模糊 | `app/build.gradle.kts`、`gradle/libs.versions.toml`；POM `<licenses>` 声明 |
 | `top.yukonga.miuix.kmp:miuix-navigation3-ui` | 0.9.3 | Apache-2.0 | 二级页导航与转场（`NavDisplay`） | 同上；该模块是 `androidx.navigation3` 的发行分支 |
 | `androidx.navigation3:navigation3-runtime` | 1.1.4 | Apache-2.0 | 上述导航的运行时 | `app/build.gradle.kts`；Google Maven |
 | AndroidX（activity / compose / lifecycle / core / annotation 等） | 见 lockfile 解析结果 | Apache-2.0 | 基础框架 | Gradle 解析出的 `debugRuntimeClasspath` |
 | `org.jetbrains.kotlin:kotlin-stdlib`、`kotlinx-coroutines`、`kotlinx-serialization-core` | 见解析结果 | Apache-2.0 | 语言与并发运行时（部分为传递依赖） | 同上 |
-| `com.materialkolor:material-color-utilities` | 5.0.1 | **MIT**（Copyright © 2026 Jordon de Hoog） | 由 Miuix 传递引入，用于动态取色 | POM `<licenses>` 声明；`LICENSES/MIT-materialkolor.txt` |
+| `com.materialkolor:material-color-utilities` | 6.1.0 | **MIT**（Copyright © 2026 Jordon de Hoog）；上游 Material Color Utilities 为 Apache-2.0 | 由 Miuix 传递引入，用于动态取色 | POM 和 Android AAR 内的两个许可文件 |
 
 上游来源：
 
-- Miuix：<https://github.com/compose-miuix-ui/miuix>，标签 `v0.9.4` → 提交 `39c40f998442`；
-  许可证全文见 `LICENSES/Apache-2.0.txt`（取自该标签的 `LICENSE`）。
-- MaterialKolor：<https://github.com/jordond/materialkolor>，`material-color-utilities:5.0.1`；
-  许可证全文见 `LICENSES/MIT-materialkolor.txt`（取自该仓库 `LICENSE`）。
-
-两个上游仓库都**没有** `NOTICE` 文件，因此没有需要额外保留的 NOTICE 内容。
+- Miuix：<https://github.com/compose-miuix-ui/miuix/releases/tag/v0.9.5-rc06>，提交 `5c732e1181e5`；Apache-2.0 全文见 `LICENSES/Apache-2.0.txt`。
+- MaterialKolor：<https://github.com/jordond/materialkolor>，`material-color-utilities:6.1.0`；MIT 与上游 Apache-2.0 文本由 Android AAR 提供，项目也随包附上两种许可全文。
 
 ---
 
@@ -71,7 +67,9 @@
 | 使用方式 | 关于页只参考「居中头图 → 分组列表」；2026-12-01 的引导改造参考并改写 `compose/page/onboarding/OnboardingPage.kt` 的全屏 Pager、标题与固定底部按钮布局 |
 | 本项目位置 | `app/src/main/java/com/java/myapplication/ui/OnboardingScreen.kt` |
 | 修改范围 | 改为五步护眼设置，接本项目权限查询、软提示、系统设置返回刷新、计时暂停恢复和退出逻辑；不包含上游的 Root、Xposed、焦点通知功能 |
-| 署名 | 源码保留出处注释，仓库和 APK 均保留 MIT 版权与许可全文 |
+| 署名 | 源码保留出处注释，仓库和 APK 均保留旧快照的 MIT 版权与许可全文 |
+
+玻璃原型也参考了 HyperIsland [新版 `c70211152757`](https://github.com/1812z/HyperIsland/commit/c70211152757e41819b2ccb93a55f9a06d3c5690)（该版 GPL-3.0）的页面层级和组件选型；没有复制该版本实现，直接调用 Apache-2.0 的 Miuix 组件。上表的 MIT 声明仅适用于旧快照。
 
 ### 3.3 历史代码重合度核查方法（2026-11-22，早于本次引导改造）
 
@@ -115,7 +113,7 @@ GPL-3.0 要求分发时随附许可证。本项目采取「仓库 + 应用内」
 | MIT（MaterialKolor） | `LICENSES/MIT-materialkolor.txt` | `assets/licenses/mit-materialkolor.txt` |
 | MIT（HyperIsland，参考） | `LICENSES/MIT-HyperIsland.txt` | `assets/licenses/mit-hyperisland.txt` |
 
-应用内入口：**设置 → 关于 → 开源许可**，可滚动阅读上述全文。
+应用内入口：**关于 → 参考与致谢**，可滚动阅读上述全文。
 
 ---
 
@@ -125,7 +123,7 @@ GPL-3.0 要求分发时随附许可证。本项目采取「仓库 + 应用内」
    而作者 2026-11-22 确认 5 个提示音**全部为 AI 生成**。该文件按项目规矩只在发布时补写，
    本次未改；以本文件的记载为准。
 2. **HyperIsland 关于页的早期参考版本**：当时未记录精确提交；本次引导改造读取的本地快照已明确为 `bbd81b670b2f`。
-3. **Miuix 各模块在 0.9.4 中是否含有第三方内嵌代码**：本次只核对了 POM 声明的许可证与仓库 `LICENSE`，
+3. **Miuix 模块是否含有其他第三方内嵌代码**：历史核查仅核对了 POM 声明的许可证与仓库 `LICENSE`，
    未逐文件审计其内部是否包含其他来源的代码。这属于上游的责任范围，本项目以其声明为准。
 
 ## 七、复核方法

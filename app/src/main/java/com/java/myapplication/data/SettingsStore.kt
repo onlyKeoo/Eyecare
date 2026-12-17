@@ -65,10 +65,9 @@ data class AppSettings(
     /** 主题模式（v3.4）：跟随系统 / 浅色 / 深色 */
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
 
-    /** 底栏是否悬浮在内容之上（v3.4） */
-    val floatingBottomBar: Boolean = true,
+    val bottomBarStyle: BottomBarStyle = BottomBarStyle.DEFAULT,
 
-    /** 底栏是否使用真实背景模糊（v3.4）；关闭后改用不透明底色 */
+    /** 玻璃效果开关与底栏款式分开，关闭效果不会改掉选中的款式。 */
     val blurBottomBar: Boolean = true,
 ) {
     companion object {
@@ -119,6 +118,34 @@ data class AppSettings(
     }
 }
 
+enum class BottomBarStyle(val label: String, val isFloating: Boolean, internal val storageKey: String) {
+    DEFAULT("默认", false, "default"),
+    OS3("OS3", true, "os3"),
+    OS4("OS4", true, "os4"),
+    LIQUID_GLASS("液态玻璃", true, "liquid_glass"),
+}
+
+private const val KEY_BOTTOM_BAR_STYLE = "bottom_bar_style"
+private const val KEY_FLOATING_BAR = "floating_bottom_bar"
+private const val KEY_BLUR_BAR = "blur_bottom_bar"
+
+/** 只有实际写入过的旧开关才说明用户用过旧底栏，不能拿隐式的 true/true 猜。 */
+internal fun resolveBottomBarStyle(preferences: Map<String, *>): BottomBarStyle {
+    if (KEY_BOTTOM_BAR_STYLE in preferences) {
+        return BottomBarStyle.entries.firstOrNull { it.storageKey == preferences[KEY_BOTTOM_BAR_STYLE] }
+            ?: BottomBarStyle.DEFAULT
+    }
+    val floating = preferences[KEY_FLOATING_BAR] as? Boolean
+    val blur = preferences[KEY_BLUR_BAR] as? Boolean
+    return when {
+        floating == null && blur == null -> BottomBarStyle.DEFAULT
+        floating == false -> BottomBarStyle.DEFAULT
+        // 当时缺失的单个布尔设置默认为 true，悬浮加模糊用的就是 OS4 玻璃控件。
+        blur == false -> BottomBarStyle.OS3
+        else -> BottomBarStyle.OS4
+    }
+}
+
 object SettingsStore {
     private const val PREFS = "eye_care_settings"
     private const val KEY_WORK = "work_minutes"
@@ -126,8 +153,6 @@ object SettingsStore {
     /** 旧版开关，仅用于迁移：false 代表当时的「强制浅色」 */
     private const val KEY_AUTO_NIGHT = "auto_night_mode"
     private const val KEY_THEME_MODE = "theme_mode"
-    private const val KEY_FLOATING_BAR = "floating_bottom_bar"
-    private const val KEY_BLUR_BAR = "blur_bottom_bar"
     // v2.3 新增
     private const val KEY_DAILY_GOAL = "daily_goal_minutes"
     private const val KEY_AUTO_FULL_SCREEN = "auto_full_screen"
@@ -194,6 +219,7 @@ object SettingsStore {
     fun load(context: Context): AppSettings {
         val p = prefs(context)
         val d = resolveSettingsDefaults(context, p).settings
+        val appearance = p.all
         return AppSettings(
             workMinutes = p.getInt(KEY_WORK, d.workMinutes),
             restSeconds = p.getInt(KEY_REST, d.restSeconds),
@@ -216,8 +242,8 @@ object SettingsStore {
                 } else {
                     ThemeMode.SYSTEM
                 },
-            floatingBottomBar = p.getBoolean(KEY_FLOATING_BAR, d.floatingBottomBar),
-            blurBottomBar = p.getBoolean(KEY_BLUR_BAR, d.blurBottomBar)
+            bottomBarStyle = resolveBottomBarStyle(appearance),
+            blurBottomBar = appearance[KEY_BLUR_BAR] as? Boolean ?: d.blurBottomBar,
         )
     }
 
@@ -240,7 +266,9 @@ object SettingsStore {
             .putString(KEY_THEME_MODE, settings.themeMode.name)
             // 兼容降级：老版本只认这个布尔值，跟着写一份，避免回退后界面错乱
             .putBoolean(KEY_AUTO_NIGHT, settings.themeMode != ThemeMode.LIGHT)
-            .putBoolean(KEY_FLOATING_BAR, settings.floatingBottomBar)
+            .putString(KEY_BOTTOM_BAR_STYLE, settings.bottomBarStyle.storageKey)
+            // 降级仍可用；新版加载始终以明确存下的款式为准。
+            .putBoolean(KEY_FLOATING_BAR, settings.bottomBarStyle.isFloating)
             .putBoolean(KEY_BLUR_BAR, settings.blurBottomBar)
             .apply()
     }

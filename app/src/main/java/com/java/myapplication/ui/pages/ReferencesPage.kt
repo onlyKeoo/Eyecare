@@ -34,8 +34,9 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTitleDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Link
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import com.java.myapplication.ui.design.ChromeDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -146,7 +147,7 @@ private data class LicenseDoc(
 private val dependencyReferences = listOf(
     Reference(
         name = "Miuix",
-        summary = "组件、主题、图标、圆角与背景模糊 · 0.9.4 / 0.9.3 · Apache-2.0",
+        summary = "组件、主题、符号图标与玻璃效果 · 0.9.5-rc06 / 0.9.3 · Apache-2.0",
         url = "https://github.com/compose-miuix-ui/miuix",
     ),
     Reference(
@@ -172,7 +173,7 @@ private val designReferences = listOf(
     ),
     Reference(
         name = "HyperIsland",
-        summary = "关于页版式与全屏引导参考",
+        summary = "关于页、全屏引导及玻璃组件用法参考",
         url = "https://github.com/1812z/HyperIsland",
     ),
 )
@@ -194,7 +195,7 @@ private val licenseDocs = listOf(
         asset = "mit-materialkolor.txt",
     ),
     LicenseDoc(
-        title = "MIT · HyperIsland（参考）",
+        title = "MIT · HyperIsland（旧版参考快照）",
         summary = "Copyright © 2026 1812z",
         asset = "mit-hyperisland.txt",
     ),
@@ -218,7 +219,7 @@ private fun ReferenceGroup(
                     summary = item.summary,
                     endActions = {
                         Icon(
-                            imageVector = MiuixIcons.Link,
+                            imageVector = MiuixIcons.Symbol.Link.toImageVector(),
                             contentDescription = "打开上游仓库",
                             modifier = Modifier.padding(end = 6.dp),
                             tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
@@ -239,7 +240,7 @@ private fun LicenseTextDialog(doc: LicenseDoc, onDismiss: () -> Unit) {
     val text by produceState(initialValue = "正在读取…", doc.asset) {
         value = readAsset(context, doc.asset)
     }
-    OverlayDialog(
+    ChromeDialog(
         show = true,
         title = doc.title,
         onDismissRequest = onDismiss,

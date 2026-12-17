@@ -36,12 +36,8 @@ internal fun rememberReducedMotion(): Boolean {
  *
  * 之前各处直接写 `tween(...)`，用的是 Compose 默认的 `FastOutSlowInEasing`
  * —— 那是一条弱 ease-in-out，入场时起手偏慢，正是 Emil Kowalski 说的
- * 「ease-in delays the moment the user watches most」。这里集中定义两条强曲线，
- * 所有入场/退场都从这里取，避免每个文件各写一套。
+ * 「ease-in delays the moment the user watches most」。这里保留休息页实际使用的缓出曲线。
  */
 
-/** 强 ease-out：入场 / 退场用。起手快、落点稳，UI 动效的默认曲线。 */
+/** 强 ease-out：用于入场 / 退场。 */
 val EaseOutStrong: Easing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
-
-/** 强 ease-in-out：同屏位移 / 形变用（元素已经在屏幕上，只是换位置）。 */
-val EaseInOutStrong: Easing = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)

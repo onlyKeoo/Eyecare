@@ -64,10 +64,11 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.icon.extended.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -138,7 +139,7 @@ internal fun OnboardingScreen(
                 Spacer(Modifier.weight(1f))
                 if (!isFirstRun) {
                     IconButton(onClick = onExit) {
-                        Icon(MiuixIcons.Close, contentDescription = "关闭引导")
+                        Icon(MiuixIcons.Symbol.Close1.toImageVector(), contentDescription = "关闭引导")
                     }
                 }
             }
@@ -175,7 +176,7 @@ internal fun OnboardingScreen(
                                         GuideSummary("引导期间暂停提醒计时，设置完成后继续。")
                                     }
                                     1 -> {
-                                        GuideHeading(MiuixIcons.Info, "开始之前", "请阅读以下说明")
+                                        GuideHeading(MiuixIcons.Symbol.Info.toImageVector(), "开始之前", "请阅读以下说明")
                                         GuideCard {
                                             Text(Disclaimer.TEXT, style = MiuixTheme.textStyles.body2)
                                         }
@@ -195,19 +196,19 @@ internal fun OnboardingScreen(
                                         }
                                     }
                                     2 -> {
-                                        GuideHeading(MiuixIcons.Settings, "让提醒准时到达", "按需开启权限，返回这里后会自动更新状态")
+                                        GuideHeading(MiuixIcons.Symbol.Settings.toImageVector(), "让提醒准时到达", "按需开启权限，返回这里后会自动更新状态")
                                         permissions.forEach { item -> DiagRow(item); Spacer(Modifier.height(10.dp)) }
                                         GuideSummary(if (remaining == 0) "提醒权限已就绪" else "还有 $remaining 项未就绪，可稍后再设置。")
                                         TextButton("重新检测", onClick = { items = collectDiagnostics(context) })
                                     }
                                     3 -> {
-                                        GuideHeading(MiuixIcons.Settings, "保持后台运行", "以下设置有助于减少系统省电策略对提醒的影响")
+                                        GuideHeading(MiuixIcons.Symbol.Settings.toImageVector(), "保持后台运行", "以下设置有助于减少系统省电策略对提醒的影响")
                                         background.forEach { item -> DiagRow(item); Spacer(Modifier.height(10.dp)) }
                                         GuideSummary("自启动由各手机系统管理，应用无法自动核验；确认后可继续。")
                                         TextButton("重新检测", onClick = { items = collectDiagnostics(context) })
                                     }
                                     4 -> {
-                                        Icon(MiuixIcons.Ok, contentDescription = null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(80.dp))
+                                        Icon(MiuixIcons.Symbol.Ok.toImageVector(), contentDescription = null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(80.dp))
                                         Spacer(Modifier.height(24.dp))
                                         Text("准备好了", style = MiuixTheme.textStyles.title1, textAlign = TextAlign.Center)
                                         Spacer(Modifier.height(12.dp))

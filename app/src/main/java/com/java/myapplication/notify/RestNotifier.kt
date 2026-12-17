@@ -40,8 +40,6 @@ object RestNotifier {
     private const val NOTIFICATION_ID = 1001
     // 独立 id，避免与到点提醒（1001）互相顶掉
     private const val REST_END_NOTIFICATION_ID = 1004
-    // 超时二次提醒（v2.4.0）：独立 id，不覆盖上面两条
-    private const val OVERDUE_NOTIFICATION_ID = 1006
 
     // 通知「开始休息」按钮携带的 action（MainActivity 据此切换到休息状态）
     const val ACTION_REST_NOW = "com.java.myapplication.ACTION_REST_NOW"

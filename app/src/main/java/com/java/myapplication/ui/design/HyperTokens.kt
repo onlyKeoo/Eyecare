@@ -42,45 +42,12 @@ object HyperSpace {
     /** 紧凑间隔：标题与其说明、数值与其单位 */
     val Tight = 5.dp
 
-    /** 页面底部留白（二级页） */
-    val Bottom = 28.dp
-
     /** 一级页底部留白：内容要能从悬浮底栏底下滚过，因此留一条栏高 */
     val BottomWithNav = 112.dp
 }
 
-/**
- * 尺寸。
- *
- * [Touch] 是**触控区**下限，不是视觉尺寸：图标按钮看着 40dp，
- * 实际可点区是 48dp。视觉小的控件靠 `minimumInteractiveComponentSize`
- * 或外层 Box 撑开，不能直接把触控区做成 40dp。
- */
-
-/**
- * 动效词汇表（v3.0）。
- *
- * 全 App 只用两条曲线 + 两条弹簧，时长由各组件自带的规范值决定（如 NavDisplay 的 500ms）。上一版的问题是「每处动画各调一个 spring」，同一个 App 里
- * 出现了 0.82 / 0.9 / StiffnessMediumLow 三种阻尼，翻页和弹层的手感不一致。
- *
- * 规则：
- * - **系统发起的落位**（导航切换、页面推入）用 [Page]，临界阻尼、不回弹；
- * - **跟手的动量**（手势松手后的回弹）用 [Momentum]，允许轻微回弹；
- * - 时间文字、进度数字这类**高频读数**不做位移动画，只做颜色过渡。
- */
+/** 保持高频进度更新与按压使用各自的节奏。 */
 object HyperMotion {
-    /** 页面推入 / 底部导航落位：不回弹 */
-    val Page = spring<Float>(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMediumLow,
-    )
-
-    /** 手势松手后的归位：带一点回弹，因为动量是用户给的 */
-    val Momentum = spring<Float>(
-        dampingRatio = 0.82f,
-        stiffness = Spring.StiffnessMediumLow,
-    )
-
     /** 按压反馈：快进快出，不能有惯性 */
     val Press = spring<Float>(
         dampingRatio = Spring.DampingRatioNoBouncy,

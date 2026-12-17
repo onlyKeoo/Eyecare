@@ -24,7 +24,7 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import com.java.myapplication.ui.design.ChromeDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 日志独立于权限引导，排查问题时可直接从设置进入。 */
@@ -101,7 +101,7 @@ internal fun DiagnosticLogsPage(onBack: () -> Unit) {
 
     // 日志是复现问题的证据，清空必须再次确认，不能在入口按钮上直接删除。
     if (confirmClear) {
-        OverlayDialog(
+        ChromeDialog(
             show = true,
             title = "清空诊断日志？",
             summary = "将删除已记录的全部诊断日志，且无法恢复。\n\n" +

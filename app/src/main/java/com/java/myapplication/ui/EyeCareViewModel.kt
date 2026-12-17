@@ -64,29 +64,7 @@ class EyeCareViewModel : ViewModel() {
     var returnNoticePending by mutableStateOf(false)
         private set
 
-    /**
-     * 消费掉待显示的提示。
-     *
-     * 在界面显示之前就把标记落盘清掉：如果等显示完再清，
-     * 用户中途离开页面会导致下次进来又弹一遍。
-     */
-    fun consumeReturnNotice(context: Context) {
-        if (!returnNoticePending) return
-        returnNoticePending = false
-        val s = TimerStore.load(context)
-        if (s.returnNoticePending) {
-            TimerStore.save(context, s.copy(returnNoticePending = false))
-        }
-    }
-
-    /**
-     * 取出待显示的提示文本（v2.8.5），并同步清掉持久化标记。
-     *
-     * 与 [consumeReturnNotice] 的区别：这个函数**只清标记、返回文本**，
-     * 由调用方决定何时显示。原实现是「先清内存标记再 showSnackbar」，
-     * 若 LaunchedEffect 因页面重组被取消，提示就永远不会出现 ——
-     * 这正是不跳转时用户看不到任何说明的原因（实测日志里 6 次失败均无提示）。
-     */
+    /** 取提示并清掉持久化标记，避免同一条提示在下次进页面时重复出现。 */
     fun takeReturnNotice(context: Context): String? {
         if (!returnNoticePending && !TimerStore.load(context).returnNoticePending) return null
         returnNoticePending = false
@@ -393,19 +371,4 @@ class EyeCareViewModel : ViewModel() {
             val total = settings.workMinutes * 60
             return (total - elapsedSeconds).coerceAtLeast(0)
         }
-
-    /**
-     * 环下方的说明文字。
-     *
-     * v2.7.2：这里原本是「目标 ${workMinutes} 分钟，休息 ${restSeconds} 秒」。
-     * 问题在于「目标」这个词在设置页里已经专指**每日用眼目标**（默认 3 小时，
-     * 用户常改成 9 小时），而环表示的其实是**本轮提醒周期**进度。
-     * 同一个词指两种东西，用户看到环走了一半、下面写「目标 20 分钟」，
-     * 会以为环在表示「今日额度用了 20 分钟」——实测反馈确实如此。
-     *
-     * 现在明确写成两条互不重叠的信息：「本轮 …」管环，「每次休息 …」管休息时长。
-     * 「目标」一词不再出现在这里，它只属于设置页的「每日用眼目标」。
-     */
-    val cycleCaption: String
-        get() = "本轮 ${settings.workMinutes}分钟 · 每次休息 ${settings.restSeconds}秒"
 }

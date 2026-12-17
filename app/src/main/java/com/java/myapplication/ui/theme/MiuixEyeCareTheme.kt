@@ -5,10 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme as materialDark
 import androidx.compose.material3.lightColorScheme as materialLight
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import com.java.myapplication.data.ThemeBridge
@@ -18,15 +16,6 @@ import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
-
-/**
- * 当前是否深色（v3.0）。
- *
- * 材质层（柔光底、玻璃卡面）需要知道这件事，但它不该自己去读
- * `isSystemInDarkTheme()`：App 的深浅色是「主题模式 + 系统深浅」共同决定的，
- * 直接读系统会在「强制浅色」时让材质和组件配色错位。
- */
-internal val LocalEyeCareDark = staticCompositionLocalOf { false }
 
 /**
  * 护眼主题（基于 miuix，v3.4）。
@@ -69,31 +58,29 @@ fun EyeCareMiuixTheme(
         )
     }
 
-    CompositionLocalProvider(LocalEyeCareDark provides useDark) {
-        MiuixTheme(controller = controller) {
-            val colors = MiuixTheme.colorScheme
-            val context = LocalContext.current
-            SideEffect {
-                ThemeBridge.publish(
-                    context,
-                    ThemePalette(
-                        dark = useDark,
-                        primary = colors.primary.toArgb(),
-                        onPrimary = colors.onPrimary.toArgb(),
-                        background = colors.background.toArgb(),
-                        surface = colors.surface.toArgb(),
-                        surfaceContainer = colors.surfaceContainer.toArgb(),
-                        onBackground = colors.onBackground.toArgb(),
-                        onSurfaceVariant = colors.onSurfaceVariantSummary.toArgb(),
-                        error = colors.error.toArgb(),
-                    ),
-                )
-            }
-            MaterialTheme(
-                colorScheme = if (useDark) colors.toMaterialDark() else colors.toMaterialLight(),
-                content = content,
+    MiuixTheme(controller = controller) {
+        val colors = MiuixTheme.colorScheme
+        val context = LocalContext.current
+        SideEffect {
+            ThemeBridge.publish(
+                context,
+                ThemePalette(
+                    dark = useDark,
+                    primary = colors.primary.toArgb(),
+                    onPrimary = colors.onPrimary.toArgb(),
+                    background = colors.background.toArgb(),
+                    surface = colors.surface.toArgb(),
+                    surfaceContainer = colors.surfaceContainer.toArgb(),
+                    onBackground = colors.onBackground.toArgb(),
+                    onSurfaceVariant = colors.onSurfaceVariantSummary.toArgb(),
+                    error = colors.error.toArgb(),
+                ),
             )
         }
+        MaterialTheme(
+            colorScheme = if (useDark) colors.toMaterialDark() else colors.toMaterialLight(),
+            content = content,
+        )
     }
 }
 

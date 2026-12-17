@@ -7,10 +7,10 @@ plugins {
 
 android {
     namespace = "com.java.myapplication"
-    // v2.10.0（ui-miuix）：miuix 0.9.4 的传递依赖（compose 1.12.x、material3 1.5.0-alpha）
-    // 要求 compileSdk >= 37，否则 AGP 在 checkDebugAarMetadata 阶段直接失败。
-    // 只提 compileSdk，不动 targetSdk —— 后者会改变运行时行为，是另一件事。
-    compileSdk = 37
+    // Miuix 0.9.5-rc06 的 AAR 要求 37.2。这里只提高编译 API，不改变运行时门槛。
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.java.myapplication"
@@ -30,8 +30,8 @@ android {
         // 2.9.0 已经对应一份已发布的源码，而 38 这个码先后给过 5 个实验包。
         // 再挂同一个名字，就出现「一个版本号对应多份源码」——发布时无法溯源。
         // 体量上也够一个次版本号：界面全部重写，不是修补。
-        versionCode = 40
-        versionName = "2.10.1"
+        versionCode = 41
+        versionName = "2.10.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -109,13 +109,13 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
 
     // MIUI 风格组件库（v2.10.0 起，见 ui-miuix 分支）
     implementation(libs.miuix.ui)
     implementation(libs.miuix.preference)
     implementation(libs.miuix.icons)
+    implementation(libs.miuix.glass)
     implementation(libs.miuix.squircle)
     // 真实背景模糊（minSdk 33，与 miuix 同版本）
     implementation(libs.miuix.blur)
@@ -127,6 +127,4 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
-    debugImplementation(libs.androidx.ui.tooling)
-    debugImplementation(libs.androidx.ui.test.manifest)
 }

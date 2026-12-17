@@ -32,8 +32,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal enum class DiagGroup { REMINDERS, BACKGROUND }
@@ -78,7 +79,7 @@ internal fun DiagRow(item: DiagItem) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = if (item.status == DiagStatus.Ready) MiuixIcons.Ok else MiuixIcons.Info,
+                imageVector = if (item.status == DiagStatus.Ready) MiuixIcons.Symbol.Ok.toImageVector() else MiuixIcons.Symbol.Info.toImageVector(),
                 contentDescription = null,
                 tint = statusColor,
                 modifier = Modifier.size(18.dp),

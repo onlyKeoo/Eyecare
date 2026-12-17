@@ -40,12 +40,14 @@ import com.java.myapplication.ui.EyeCareViewModel
 import com.java.myapplication.ui.design.HyperEmptyState
 import com.java.myapplication.ui.design.HyperSection
 import com.java.myapplication.ui.design.HyperSpace
+import com.java.myapplication.ui.design.LocalGlassBackdrop
 import com.java.myapplication.ui.design.RootPage
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -114,15 +116,30 @@ fun RecordsPage(viewModel: EyeCareViewModel, context: Context) {
         stats.mapIndexed { i, s -> labels[i] to (s.restSeconds / 60) }
     }
 
-    RootPage(title = "用眼记录") {
-        Spacer(Modifier.height(HyperSpace.Tight))
-
-        TabRow(
-            tabs = listOf("日", "周", "月"),
-            selectedTabIndex = rangeIndex,
-            onTabSelected = { rangeIndex = it },
-            modifier = Modifier.fillMaxWidth(),
-        )
+    val glassEnabled = LocalGlassBackdrop.current != null
+    val rangeLabels = remember { listOf("日", "周", "月") }
+    RootPage(
+        title = "用眼记录",
+        glassHeaderContent = { backdrop ->
+            // 作为标题的底部插槽参与留白计算，避免分页控件浮在内容上却挡住第一张卡。
+            GlassTabRow(
+                tabs = rangeLabels,
+                selectedIndex = rangeIndex,
+                onSelect = { rangeIndex = it },
+                backdrop = backdrop,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HyperSpace.Page),
+            )
+        },
+    ) {
+        if (!glassEnabled) {
+            Spacer(Modifier.height(HyperSpace.Tight))
+            TabRow(
+                tabs = rangeLabels,
+                selectedTabIndex = rangeIndex,
+                onTabSelected = { rangeIndex = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
         Spacer(Modifier.height(HyperSpace.Section))
 

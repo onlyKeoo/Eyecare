@@ -2,9 +2,15 @@ package com.java.myapplication.ui.pages
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,12 +34,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.java.myapplication.data.EyeTip
+import com.java.myapplication.data.EyeTips
+import java.time.LocalDate
 import com.java.myapplication.data.ScreenTimeStore
 import com.java.myapplication.ui.EyeCareViewModel
 import com.java.myapplication.ui.RestPhase
+import com.java.myapplication.ui.theme.rememberReducedMotion
 import com.java.myapplication.ui.design.HyperDivider
 import com.java.myapplication.ui.design.HyperEmptyState
 import com.java.myapplication.ui.design.HyperMotion
@@ -49,6 +61,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
@@ -116,20 +129,81 @@ fun TimerPage(
             },
         )
         Spacer(Modifier.height(HyperSpace.Section))
-        HyperSection(title = "护眼知识") {
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-                Text(
-                    text = viewModel.currentTip.title,
-                    style = MiuixTheme.textStyles.title4,
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(HyperSpace.Tight))
-                Text(
-                    text = viewModel.currentTip.content,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
+        HomeEyeTip(context)
+    }
+}
+
+@Composable
+private fun HomeEyeTip(context: Context) {
+    val tips = EyeTips.tips
+    val preferences = remember(context) { context.getSharedPreferences("home_eye_tip", Context.MODE_PRIVATE) }
+    var day by remember { mutableStateOf(LocalDate.now().toEpochDay()) }
+    fun indexFor(date: Long): Int {
+        val saved = if (preferences.getLong("day", Long.MIN_VALUE) == date) {
+            preferences.getInt("index", -1)
+        } else -1
+        return saved.takeIf { it in tips.indices } ?: Math.floorMod(date, tips.size.toLong()).toInt()
+    }
+    var selection by remember(preferences) { mutableStateOf(HomeTipSelection(indexFor(day))) }
+    LaunchedEffect(preferences) {
+        while (true) {
+            val today = LocalDate.now().toEpochDay()
+            if (today != day) {
+                day = today
+                selection = HomeTipSelection(indexFor(today), selection.order + 1)
             }
+            delay(15_000)
+        }
+    }
+    val onNext: () -> Unit = {
+        val today = LocalDate.now().toEpochDay()
+        val currentIndex = if (day == today) selection.index else indexFor(today)
+        val nextIndex = (currentIndex + 1) % tips.size
+        day = today
+        selection = HomeTipSelection(nextIndex, selection.order + 1)
+        preferences.edit().putLong("day", day).putInt("index", nextIndex).apply()
+    }
+
+    val reducedMotion = rememberReducedMotion()
+    SmallTitle(text = "护眼知识")
+    if (reducedMotion) {
+        EyeTipCard(tips[selection.index], onNext = onNext)
+    } else {
+        AnimatedContent(
+            targetState = selection,
+            modifier = Modifier.fillMaxWidth(),
+            transitionSpec = {
+                val enter = scaleIn(tween(220, easing = LinearOutSlowInEasing), initialScale = 0.96f) + fadeIn(tween(160))
+                val exit = slideOutHorizontally(tween(180)) { -it / 8 } + fadeOut(tween(180))
+                (enter togetherWith exit).apply {
+                    // 每张新卡都压在旧卡后面，最后一条切回第一条时也保持这个顺序。
+                    targetContentZIndex = -targetState.order.toFloat()
+                }
+            },
+            label = "护眼知识换卡",
+        ) { page ->
+            val isCurrent = page == selection
+            EyeTipCard(tips[page.index], isCurrent = isCurrent) {
+                if (isCurrent) onNext()
+            }
+        }
+    }
+}
+
+private data class HomeTipSelection(val index: Int, val order: Int = 0)
+
+@Composable
+private fun EyeTipCard(tip: EyeTip, isCurrent: Boolean = true, onNext: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().then(
+            if (isCurrent) Modifier else Modifier.semantics { hideFromAccessibility() },
+        ),
+    ) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Text(tip.title, style = MiuixTheme.textStyles.title4)
+            Spacer(Modifier.height(HyperSpace.Tight))
+            Text(tip.content, style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurface)
+            TextButton(text = "换一条", modifier = Modifier.align(Alignment.End), onClick = onNext)
         }
     }
 }

@@ -18,25 +18,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberDecoratedNavEntries
-import androidx.navigation3.ui.NavDisplay
-import androidx.navigation3.ui.NavDisplayTransitionEffects
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.mutableIntStateOf
-import com.java.myapplication.data.AppInfo
 import com.java.myapplication.data.AppSettings
+import com.java.myapplication.data.BottomBarStyle
 import com.java.myapplication.data.ThemeMode
 import com.java.myapplication.notify.RestSoundPlayer
 import com.java.myapplication.notify.RestSoundSource
@@ -45,6 +37,7 @@ import com.java.myapplication.ui.EyeCareViewModel
 import com.java.myapplication.ui.design.HyperDivider
 import com.java.myapplication.ui.design.HyperSection
 import com.java.myapplication.ui.design.HyperSpace
+import com.java.myapplication.ui.design.LocalGlassBackdrop
 import com.java.myapplication.ui.design.RootPage
 import com.java.myapplication.ui.design.SubPage
 import kotlinx.coroutines.delay
@@ -56,8 +49,9 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import com.java.myapplication.ui.design.ChromeBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import com.java.myapplication.ui.design.ChromeDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference as MiuixArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
@@ -121,10 +115,6 @@ internal fun SettingsRouteContent(
     }
 
     val s = viewModel.settings
-    // 版本号走 PackageManager（IPC），只在首次组合查一次；
-    // 直接写在文案里会让每次重组都做一次跨进程查询。
-    val versionName = remember(context) { AppInfo.versionName(context) }
-
     when (route) {
         SettingsRoute.Home -> RootPage(title = "设置") {
             Spacer(Modifier.height(HyperSpace.Tight))
@@ -153,15 +143,7 @@ internal fun SettingsRouteContent(
                 SettingsEntry("诊断日志", "查看、分享或清空提醒运行记录") {
                     onOpen(SettingsRoute.Logs)
                 }
-                HyperDivider()
-                // 原来摘要写仓库地址、右侧再挂一个版本号，两个信息挤在
-                // 同一行右侧，v2.9.0 几乎贴住箭头。版本号并进摘要即可。
-                SettingsEntry(
-                    "关于",
-                    "v$versionName · 开源许可与仓库",
-                ) {
-                    onOpen(SettingsRoute.About)
-                }
+
             }
         }
 
@@ -327,44 +309,54 @@ internal fun SettingsRouteContent(
         SettingsRoute.Appearance -> SubPage("外观", onBack = onBack) {
             Spacer(Modifier.height(HyperSpace.Tight))
             HyperSection {
-                OverlayDropdownPreference(
-                    title = "主题",
-                    items = ThemeMode.entries.map { it.label },
-                    selectedIndex = s.themeMode.ordinal,
-                    onSelectedIndexChange = { idx ->
-                        val mode = ThemeMode.entries[idx]
-                        update({ it.copy(themeMode = mode) }, "主题：${mode.label}")
-                    },
-                )
+                val themeLabels = ThemeMode.entries.map { it.label }
+                val selectTheme: (Int) -> Unit = { idx ->
+                    val mode = ThemeMode.entries[idx]
+                    update({ it.copy(themeMode = mode) }, "主题：${mode.label}")
+                }
+                val backdrop = LocalGlassBackdrop.current
+                if (backdrop != null) {
+                    GlassDropdownPreference(
+                        title = "主题", items = themeLabels, selectedIndex = s.themeMode.ordinal,
+                        onSelectedIndexChange = selectTheme, backdrop = backdrop,
+                    )
+                } else {
+                    OverlayDropdownPreference(
+                        title = "主题", items = themeLabels, selectedIndex = s.themeMode.ordinal,
+                        onSelectedIndexChange = selectTheme,
+                    )
+                }
+                HyperDivider(startInset = 16.dp)
+                val styles = BottomBarStyle.entries
+                val styleLabels = styles.map { it.label }
+                val selectStyle: (Int) -> Unit = { index ->
+                    val style = styles[index]
+                    update({ it.copy(bottomBarStyle = style) }, "底栏样式：${style.label}")
+                }
+                if (backdrop != null) {
+                    GlassDropdownPreference(
+                        title = "底栏样式", items = styleLabels, selectedIndex = s.bottomBarStyle.ordinal,
+                        onSelectedIndexChange = selectStyle, backdrop = backdrop,
+                    )
+                } else {
+                    OverlayDropdownPreference(
+                        title = "底栏样式", items = styleLabels, selectedIndex = s.bottomBarStyle.ordinal,
+                        onSelectedIndexChange = selectStyle,
+                    )
+                }
                 HyperDivider(startInset = 16.dp)
                 SwitchRow(
-                    title = "悬浮底栏",
-                    subtitle = "让底部导航栏浮在内容上方",
-                    checked = s.floatingBottomBar,
-                    onChecked = { v ->
-                        update(
-                            { it.copy(floatingBottomBar = v) },
-                            if (v) "底栏已改为悬浮" else "底栏已改为贴底",
-                        )
-                    },
-                )
-                HyperDivider(startInset = 16.dp)
-                SwitchRow(
-                    title = "底栏模糊",
-                    subtitle = "关闭后底栏改用不透明底色",
+                    title = "玻璃效果",
+                    subtitle = "用于顶栏和悬浮底栏，关闭后改用不透明底色",
                     checked = s.blurBottomBar,
                     onChecked = { v ->
                         update(
                             { it.copy(blurBottomBar = v) },
-                            if (v) "底栏模糊已开启" else "底栏模糊已关闭",
+                            if (v) "玻璃效果已开启" else "玻璃效果已关闭",
                         )
                     },
                 )
             }
-        }
-
-        SettingsRoute.About -> SubPage("关于", onBack = onBack) {
-            AboutPage(context = context, onOpenLicense = { onOpen(SettingsRoute.References) })
         }
 
         SettingsRoute.References -> ReferencesPage(onBack = onBack)
@@ -372,7 +364,7 @@ internal fun SettingsRouteContent(
     }
 
     if (showFullScreenConfirm) {
-        OverlayDialog(
+        ChromeDialog(
             show = true,
             title = "开启「到点自动全屏」？",
             summary = "开启后，用眼到点时会在你正在使用的应用之上强制弹出全屏休息页，" +
@@ -404,7 +396,7 @@ internal fun SettingsRouteContent(
     }
 }
 
-/** 设置页路由。[depth] 决定转场方向：变大往里推，变小往回退。 */
+/** 主页面及在其上方打开的详情。 */
 internal sealed interface SettingsRoute {
     val key: String
 
@@ -412,7 +404,6 @@ internal sealed interface SettingsRoute {
     data object Timing : SettingsRoute { override val key = "timing" }
     data object Reminder : SettingsRoute { override val key = "reminder" }
     data object Appearance : SettingsRoute { override val key = "appearance" }
-    data object About : SettingsRoute { override val key = "about" }
     data object References : SettingsRoute { override val key = "references" }
     data object Logs : SettingsRoute { override val key = "logs" }
 
@@ -422,7 +413,6 @@ internal sealed interface SettingsRoute {
             Timing.key -> Timing
             Reminder.key -> Reminder
             Appearance.key -> Appearance
-            About.key -> About
             References.key -> References
             Logs.key -> Logs
             else -> Home
@@ -511,7 +501,7 @@ private fun IntWheelSheet(
     onConfirm: (Int) -> Unit,
 ) {
     var draft by remember { mutableIntStateOf(initial.coerceIn(range.first, range.last)) }
-    OverlayBottomSheet(
+    ChromeBottomSheet(
         show = true,
         title = title,
         onDismissRequest = onDismiss,
@@ -576,7 +566,7 @@ private fun DualWheelSheet(
     val minuteRange = if (hour == 0 && hourRange.first == 0) minMinuteAtZeroHour..59 else 0..59
     if (minute !in minuteRange) minute = minuteRange.first
 
-    OverlayBottomSheet(
+    ChromeBottomSheet(
         show = true,
         title = title,
         onDismissRequest = onDismiss,
@@ -696,7 +686,7 @@ private fun TimeRow(title: String, minuteOfDay: Int, onPick: (Int) -> Unit) {
 private fun TimePickerSheet(initial: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
     var hour by remember { mutableStateOf(initial / 60) }
     var minute by remember { mutableStateOf(initial % 60) }
-    OverlayBottomSheet(
+    ChromeBottomSheet(
         show = true,
         title = "选择时间",
         onDismissRequest = onDismiss,
@@ -758,7 +748,7 @@ private fun SoundSourceRow(current: RestSoundSource, onSelect: (RestSoundSource)
         onClick = { open = true },
     )
     if (open) {
-        OverlayBottomSheet(
+        ChromeBottomSheet(
             show = true,
             title = "提示音音源",
             onDismissRequest = {
@@ -789,150 +779,4 @@ private fun SoundSourceRow(current: RestSoundSource, onSelect: (RestSoundSource)
             )
         }
     }
-}
-
-/**
- * 设置 tab 的导航壳（v3.5）。
- *
- * ## 为什么用 miuix 的 NavDisplay
- *
- * 之前的二级页转场是自写 `AnimatedContent`（1/4 屏、200ms、自定曲线），
- * 和 miuix 的导航规范差一截。现在交给 `miuix-navigation3-ui` 的 `NavDisplay`：
- * 默认推入是 **500ms 整屏位移 + NavTransitionEasing(0.8, 0.95)**，
- * 预测性返回是库自己实现的纯位移 —— 不需要我们再手写 progress。
- *
- * ## 为什么离开 tab 要清栈
- *
- * 三个 tab 在 Pager 里常驻组合，NavDisplay 的返回处理也会一直注册。
- * 如果带着二级页切到计时 tab，按返回会把"看不见的设置页"弹掉一层。
- * 所以离开设置 tab 时把栈收回首页；代价是切回来不再停在原二级页，
- * 但这比"吞掉一次返回"可预期。
- */
-@Composable
-internal fun SettingsScreen(
-    viewModel: EyeCareViewModel,
-    context: Context,
-    snackbarHostState: SnackbarHostState,
-    isActive: Boolean,
-    openTimingSignal: Int = 0,
-    onOpenSetup: () -> Unit,
-) {
-    val stack = rememberSaveable(
-        saver = listSaver<SnapshotStateList<SettingsRoute>, String>(
-            save = { list -> list.map { it.key } },
-            restore = { keys ->
-                // 旧版保存的「久坐」路由已删除，不让它被还原成重复的设置首页。
-                val routes = keys.filterNot { it == "sit" }.map(SettingsRoute::fromKey)
-                mutableStateListOf(*routes.ifEmpty { listOf(SettingsRoute.Home) }.toTypedArray())
-            },
-        ),
-    ) { mutableStateListOf<SettingsRoute>(SettingsRoute.Home) }
-
-    LaunchedEffect(isActive) {
-        if (!isActive) {
-            while (stack.size > 1) stack.removeAt(stack.lastIndex)
-        }
-    }
-
-    // 计时页的参数瓦片 → 打开「计时参数」。
-    // 只认变化量：signal 为 0 是初始值，不该在首次进入设置时硬跳二级页。
-    LaunchedEffect(openTimingSignal, isActive) {
-        if (isActive && openTimingSignal > 0 && stack.last() != SettingsRoute.Timing) {
-            stack.add(SettingsRoute.Timing)
-        }
-    }
-
-    val provider = entryProvider<SettingsRoute> {
-        entry<SettingsRoute.Home> {
-            SettingsRouteContent(
-                route = SettingsRoute.Home,
-                viewModel = viewModel,
-                context = context,
-                snackbarHostState = snackbarHostState,
-                onOpen = { stack.add(it) },
-                onBack = {},
-                onOpenSetup = onOpenSetup,
-            )
-        }
-        entry<SettingsRoute.Timing> {
-            SettingsRouteContent(
-                route = SettingsRoute.Timing,
-                viewModel = viewModel,
-                context = context,
-                snackbarHostState = snackbarHostState,
-                onOpen = {},
-                onBack = { popSettings(stack) },
-            )
-        }
-        entry<SettingsRoute.Reminder> {
-            SettingsRouteContent(
-                route = SettingsRoute.Reminder,
-                viewModel = viewModel,
-                context = context,
-                snackbarHostState = snackbarHostState,
-                onOpen = {},
-                onBack = { popSettings(stack) },
-            )
-        }
-        entry<SettingsRoute.Appearance> {
-            SettingsRouteContent(
-                route = SettingsRoute.Appearance,
-                viewModel = viewModel,
-                context = context,
-                snackbarHostState = snackbarHostState,
-                onOpen = {},
-                onBack = { popSettings(stack) },
-            )
-        }
-        entry<SettingsRoute.References> {
-            SettingsRouteContent(
-                route = SettingsRoute.References,
-                viewModel = viewModel,
-                context = context,
-                snackbarHostState = snackbarHostState,
-                onOpen = {},
-                onBack = { popSettings(stack) },
-            )
-        }
-        entry<SettingsRoute.Logs> {
-            DiagnosticLogsPage(onBack = { popSettings(stack) })
-        }
-        entry<SettingsRoute.About> {
-            SettingsRouteContent(
-                route = SettingsRoute.About,
-                viewModel = viewModel,
-                context = context,
-                snackbarHostState = snackbarHostState,
-                // 关于页要能继续往里推「参考与致谢」；之前这里是空 lambda，
-                // 所以点那一行没有任何反应 —— 这就是"打不开"的原因。
-                onOpen = { stack.add(it) },
-                onBack = { popSettings(stack) },
-            )
-        }
-    }
-
-    val entries = rememberDecoratedNavEntries(stack, entryProvider = provider)
-    NavDisplay(
-        entries = entries,
-        // 与 HuaweiPods 对齐：dimAmount 用 miuix 的默认值 0.5。
-        //
-        // 这个值做的事，是在转场时给底下那页盖一层黑色 Box，alpha 随进度升到 0.5。
-        // 明暗交界正好落在滑入页面的左边缘，观感就是"新页面在旧页面上投了阴影"，
-        // 而不是平面地滑过去 —— 这是层级感的来源。
-        //
-        // 注意：0.5 曾经被反馈成"黑闪"，那是因为当时页面根节点还是透明的，
-        // 遮罩连整屏 app 底色一起压暗。现在页面自带不透明底板（见 HyperPage），
-        // 被压暗的只有滑出的旧页面，与参考项目的表现一致。
-        // 如果以后又觉得闪，只调这一个数字，别动别的。
-        transitionEffects = NavDisplayTransitionEffects(
-            enableCornerClip = true,
-            dimAmount = 0.5f,
-            blockInputDuringTransition = true,
-        ),
-        onBack = { popSettings(stack) },
-    )
-}
-
-private fun popSettings(stack: MutableList<SettingsRoute>) {
-    if (stack.size > 1) stack.removeAt(stack.lastIndex)
 }

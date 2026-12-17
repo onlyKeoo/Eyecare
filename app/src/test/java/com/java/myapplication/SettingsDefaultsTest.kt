@@ -1,6 +1,7 @@
 package com.java.myapplication
 
 import com.java.myapplication.data.AppSettings
+import com.java.myapplication.data.BottomBarStyle
 import com.java.myapplication.data.InstallTimes
 import com.java.myapplication.data.SettingsDefaults
 import com.java.myapplication.data.ThemeMode
@@ -32,7 +33,7 @@ class SettingsDefaultsTest {
         assertEquals(12 * 60, settings.dndStartMinute)
         assertEquals(14 * 60, settings.dndEndMinute)
         assertEquals(ThemeMode.SYSTEM, settings.themeMode)
-        assertTrue(settings.floatingBottomBar)
+        assertEquals(BottomBarStyle.DEFAULT, settings.bottomBarStyle)
         assertTrue(settings.blurBottomBar)
     }
 

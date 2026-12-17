@@ -4,9 +4,9 @@
 
 **每 20 分钟，望向 6 米外的远方 20 秒。**
 
-不联网 · 无广告 · 无账号 · 不收集任何数据
+核心功能离线可用 · 无广告 · 无账号 · 无追踪
 
-[![Version](https://img.shields.io/badge/version-v2.10.1-2E7D32)](DEVELOPERS.md)
+[![Version](https://img.shields.io/badge/version-v2.10.2-2E7D32)](DEVELOPERS.md)
 [![Android](https://img.shields.io/badge/Android-13%2B-3DDC84?logo=android&logoColor=white)](#)
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-GPL--3.0-2E7D32)](#许可证)
 
@@ -87,10 +87,10 @@ RenderEffect，而所用的 Miuix 模糊模块最低要求 API 33。旧版本（
 
 ## 关于隐私
 
-- **不联网**：应用没有任何网络请求，也不需要网络权限。
-- **不上报**：没有埋点、没有统计 SDK、没有崩溃上报。
+- **联网只为手动查更新**：计时、提醒和统计离线可用。只有点「关于 → 检查更新」，应用才用联网权限访问 [官方仓库的 GitHub 公开接口](https://api.github.com/repos/onlyKeoo/Eyecare/releases/latest)，查询最新正式版。版本号只在手机上比较，查询不会发送应用数据或设备标识。GitHub 可看到 IP 地址等常规连接信息。
+- **不自动更新**：没有后台检查，不会下载或安装更新。「版本历史」需另行点击，由外部浏览器打开 [GitHub Releases](https://github.com/onlyKeoo/Eyecare/releases)。
+- **不上报**：没有埋点、统计 SDK 或崩溃上报。应用不主动上传设置、统计或诊断日志。系统备份取决于你的系统设置；诊断日志可由你主动分享。
 - **不要多余权限**：不碰摄像头、通讯录、位置、无障碍。
-- **数据只在本地**：设置与统计存在你自己的手机里，卸载即清除。
 
 ---
 
@@ -121,18 +121,18 @@ RenderEffect，而所用的 Miuix 模糊模块最低要求 API 33。旧版本（
 
 | 组件 | 许可证 | 用途 |
 |---|---|---|
-| [Miuix](https://github.com/compose-miuix-ui/miuix) 0.9.4 / 0.9.3 | Apache-2.0 | 组件库、主题、图标、圆角与背景模糊、二级页导航 |
+| [Miuix](https://github.com/compose-miuix-ui/miuix) 0.9.5-rc06 / 0.9.3 | Apache-2.0 | 组件库、主题、图标、玻璃效果、二级页导航 |
 | AndroidX · Kotlin · KotlinX | Apache-2.0 | 基础框架与语言运行时 |
-| MaterialKolor `material-color-utilities` 5.0.1 | MIT | 由 Miuix 传递引入，用于动态取色 |
+| MaterialKolor `material-color-utilities` 6.1.0 | MIT；包含 Apache-2.0 上游代码 | 由 Miuix 传递引入，用于动态取色 |
 
 **设计参考**（版式与动效，除注明者外未复制其代码）
 
 - [HuaweiPods](https://github.com/Nshpiter/HuaweiPods)（GPL-3.0）：悬浮底栏、参数瓦片、按压反馈。
   其中切页时长算式改写自 `MainTabsPagerState`。
-- [HyperIsland](https://github.com/1812z/HyperIsland)（MIT）：关于页版式、全屏引导的布局与翻页结构。
+- [HyperIsland](https://github.com/1812z/HyperIsland)：关于页版式、全屏引导的布局与翻页结构（旧 MIT 快照）；玻璃原型另参考新版的组件用法，未复制其源码。
 
 完整清单（版本、上游提交、修改范围、素材来源）见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，
-许可证全文在 [LICENSES/](LICENSES/)。这些文本也随 APK 一起分发，应用内入口：**设置 → 关于 → 开源许可**。
+许可证全文在 [LICENSES/](LICENSES/)。这些文本也随 APK 一起分发，应用内入口：**关于 → 参考与致谢**。
 
 ---
 

@@ -15,13 +15,13 @@ import com.java.myapplication.data.Disclaimer
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import com.java.myapplication.ui.design.ChromeDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 关于页的只读说明与全屏引导共享同一份文案。 */
 @Composable
 fun DisclaimerDialog(onDismiss: () -> Unit) {
-    OverlayDialog(show = true, title = "免责声明", onDismissRequest = onDismiss) {
+    ChromeDialog(show = true, title = "免责声明", onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             Text(Disclaimer.TEXT, style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
